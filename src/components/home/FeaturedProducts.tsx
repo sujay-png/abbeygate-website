@@ -11,7 +11,7 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
   let priceMap: Record<number, number> = {};
 
   try {
-    products = await getFeaturedStoreProducts(4);
+    products = await getFeaturedStoreProducts(6);
     if (products.length > 0) {
       priceMap = await getProductLowestPriceMap(products.map((p) => p.id));
     }
@@ -20,26 +20,31 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
   }
 
   return (
-    <section className="py-16 bg-brand-cream">
+    <section className="pt-14 md:pt-16 bg-brand-cream">
       <Container>
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-          <div className="relative inline-block pr-12">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-10 gap-5">
+          <div className="relative inline-flex items-center gap-1.5">
             <h2 className="font-josefin text-[26px] font-bold tracking-tight text-brand-primary-dark lg:text-[32px]">
               {title}
             </h2>
-            <ArrowIcon className="absolute -right-10 -top-1 hidden md:block" />
+            <div className="relative -ml-1 translate-y-2.5 w-10 h-10 sm:w-12 sm:h-12 select-none pointer-events-none">
+              <ArrowIcon className="w-full h-full object-contain" />
+            </div>
           </div>
 
-          <Button href="/collection/best-sellers" variant="primary" className="md:w-auto w-full max-w-[200px]">
-            Shop All
+          <Button href="/collection/best-sellers" variant="primary" className="self-start sm:self-auto">
+            Shop Bestsellers
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 px-2 lg:px-12 xl:px-20">
-          {products.length > 0
-            ? products.map((product) => (
+        {products.length > 0 ? (
+          <div className="flex flex-nowrap gap-5 md:gap-6 overflow-x-auto pb-6 snap-x snap-mandatory custom-scrollbar">
+            {products.map((product) => (
+              <div
+                key={product.id}
+                className="flex-none w-[78%] sm:w-[46%] md:w-[31%] lg:w-[23.5%] min-w-[230px] snap-start flex flex-col"
+              >
                 <ProductCard
-                  key={product.id}
                   title={product.name}
                   description={stripHtml(product.short_description)}
                   baseAmount={getProductBaseAmount(product)}
@@ -47,13 +52,17 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
                   imageUrl={product.images[0]?.thumbnail || product.images[0]?.src}
                   href={`/product/${product.slug}`}
                 />
-              ))
-            : (
-              <p className="col-span-full text-center text-gray-500 py-8">
-                Check back soon for our latest featured products!
-              </p>
-            )}
-        </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-gray-500 py-8">
+            Check back soon for our latest featured products!
+          </p>
+        )}
+
+        {/* 1px Divider in #713680 */}
+        <div className="mt-8 md:mt-10 border-b border-[#713680]" />
       </Container>
     </section>
   );

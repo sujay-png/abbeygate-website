@@ -5,14 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useLenis } from 'lenis/react';
 import Image from 'next/image';
 import type { StoreProduct, PriceTier } from '../types/store-product';
-import { ProductCustomizer, type CustomizationState } from './ProductCustomizer';
-import { ProductCustomizationOverlay } from './ProductCustomizationOverlay';
+import dynamic from 'next/dynamic';
+import type { CustomizationState } from './ProductCustomizer';
 import { useCart } from '@/features/cart/context/CartContext';
 import { useVat } from '@/context/VatContext';
 import { BRANDING_SETUP_FEE, CORNER_PAIRS_PER_PRODUCT, CUSTOMIZATION_MIN_QTY, formatGBP, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, LOGO_BLOCKING_PRICES, LOGO_CUSTOMIZATION_FEE, VAT_RATE, calculateProductPrice } from '../utils/pricing';
 import { getLogoAnchors, getImageBoundingBox, getProductPhysicalDimensionsMm, sanitizeImageUrl, stripHtml, isBicolourProduct, isHorizonProduct } from '../utils/product-helpers';
 import { parseCornerSizeMm, type ProductImageBounds } from '../utils/corner-clips';
-import { composeProof } from '../utils/generate-proof';
 import { getColorBackground } from '../utils/color-helpers';
 import { TrustIndicators } from '@/components/home/TrustIndicators';
 import { Send, X, ChevronLeft, ChevronRight, ZoomIn, Check } from 'lucide-react';
@@ -22,6 +21,14 @@ import * as idb from '@/lib/idb';
 import { RelatedProductsClient } from './RelatedProductsClient';
 
 import type { CustomTab } from '@/features/products/services/store-products';
+
+// The customiser is only shown after "Start customising", so keep it out of the initial bundle.
+const loadCustomizer = () => import('./ProductCustomizer');
+const ProductCustomizer = dynamic(() => loadCustomizer().then((m) => m.ProductCustomizer), { ssr: false });
+const ProductCustomizationOverlay = dynamic(
+  () => import('./ProductCustomizationOverlay').then((m) => m.ProductCustomizationOverlay),
+  { ssr: false },
+);
 
 const ImageWithFallback = ({ src, fallbackSrc = '/images/logo/abbeygate-business-logo.png', quality = 95, ...rest }: any) => {
   const safeSrc = sanitizeImageUrl(src);
@@ -179,6 +186,12 @@ export const ProductDetailClient = ({
   const [activeTab, setActiveTab] = useState('Description');
   const [isCustomizingStarted, setIsCustomizingStarted] = useState(false);
   const [customizerStep, setCustomizerStep] = useState<1 | 2 | 3 | 4>(1);
+
+  // Warm the customiser chunk after first paint so "Start customising" opens instantly.
+  useEffect(() => {
+    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 2000));
+    ric(() => { void loadCustomizer(); });
+  }, []);
 
   useEffect(() => {
     if (isCustomizingStarted) {
@@ -585,6 +598,7 @@ export const ProductDetailClient = ({
     const isBicolour = isBicolourProduct(product);
     const isHorizon = isHorizonProduct(product);
 
+    const { composeProof } = await import('../utils/generate-proof');
     const result = await composeProof({
       productImageUrl: mainImageSrc,
       branding: {

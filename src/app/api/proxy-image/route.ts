@@ -80,6 +80,8 @@ export async function GET(request: Request) {
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
             Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
           },
+          // Don't let a slow origin hold the function open until the platform timeout.
+          signal: AbortSignal.timeout(8000),
         });
         break; // success
       } catch (err: any) {

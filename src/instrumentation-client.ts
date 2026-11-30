@@ -9,8 +9,8 @@ Sentry.init({
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1,
-  // Enable logs to be sent to Sentry
-  enableLogs: true,
+  // Browser log shipping is off: it adds SDK code to every page and the server already sends logs.
+  enableLogs: false,
 
   dataCollection: {
     // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:

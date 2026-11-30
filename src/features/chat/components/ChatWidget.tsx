@@ -2,10 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { ChatLauncher } from './ChatLauncher';
-import { ChatWindow } from './ChatWindow';
+import dynamic from 'next/dynamic';
+
+// Loaded only once the visitor first opens chat: keeps ~950 lines of UI out of every page's
+// bundle and avoids the /api/chat/session WooCommerce lookup for visitors who never open it.
+const ChatWindow = dynamic(() => import('./ChatWindow').then((m) => m.ChatWindow), { ssr: false });
 
 export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -81,6 +86,7 @@ export function ChatWidget() {
 
   // When user opens the chat, mark replies as seen
   const handleOpenChat = () => {
+    setHasOpened(true);
     setIsOpen(true);
     setUnreadCount(0);
     try {
@@ -121,7 +127,7 @@ export function ChatWidget() {
         onClick={() => (isOpen ? setIsOpen(false) : handleOpenChat())}
         unreadCount={unreadCount}
       />
-      {mounted && (
+      {mounted && hasOpened && (
         <ChatWindow
           isOpen={isOpen}
           onClose={() => setIsOpen(false)}

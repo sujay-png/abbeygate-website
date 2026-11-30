@@ -8,7 +8,6 @@ import { Search, Menu, X, ChevronDown, User } from 'lucide-react';
 import { AnimatePresence, motion, Variants, Transition } from 'framer-motion';
 import { NAV_ITEMS } from '@/data/navigation';
 import { useCart } from '@/features/cart/context/CartContext';
-import { ClientOnly } from '@/components/layout/ClientOnly';
 import { useVat } from '@/context/VatContext';
 
 const CLOSE_DELAY = 200;
@@ -24,24 +23,19 @@ const COLUMN_VARIANT: Variants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
 };
 
-/**
- * Reads `?q=` on /search and pushes it into the header search box.
- *
- * Isolated in its own client-only component on purpose: calling useSearchParams() in a
- * statically rendered route makes React bail out to client-side rendering up to the nearest
- * Suspense boundary. When this lived in Navbar, that bailout blanked the whole server HTML
- * (header, H1, page content) for crawlers. It renders nothing, so it only mounts in the browser.
- */
-const SearchQuerySync = ({ onQuery }: { onQuery: (q: string | null) => void }) => {
+// Isolated so useSearchParams() only opts this tiny island into client rendering,
+// instead of bailing out the whole site chrome (navbar + page + footer) during prerender.
+function SearchQuerySync({ onQuery }: { onQuery: (q: string) => void }) {
   const pathname = usePathname();
-  const urlSearchParams = useSearchParams();
-
+  const searchParams = useSearchParams();
   useEffect(() => {
-    onQuery(pathname === '/search' ? urlSearchParams.get('q') : null);
-  }, [pathname, urlSearchParams, onQuery]);
-
+    if (pathname === '/search') {
+      const q = searchParams.get('q');
+      if (q) onQuery(q);
+    }
+  }, [pathname, searchParams, onQuery]);
   return null;
-};
+}
 
 export const Navbar = () => {
   const router = useRouter();
@@ -84,10 +78,21 @@ export const Navbar = () => {
     }
   }, [activeMenuId]);
 
-  const handleUrlQuery = useCallback((q: string | null) => {
-    if (pathname === '/search') {
-      if (q) setSearchQuery(q);
-    } else {
+  // Publish the header's real height so full-viewport sections (e.g. the home hero) can size to
+  // exactly "screen minus header" at every breakpoint without hard-coded pixel values.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const update = () =>
+      document.documentElement.style.setProperty('--site-header-h', `${el.offsetHeight}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (pathname !== '/search') {
       setSearchQuery('');
       setIsSearchOpen(false);
     }
@@ -231,37 +236,9 @@ export const Navbar = () => {
       className="sticky top-0 z-50 w-full bg-white relative"
       onMouseLeave={scheduleClose}
     >
-      <ClientOnly>
-        <Suspense fallback={null}>
-          <SearchQuerySync onQuery={handleUrlQuery} />
-        </Suspense>
-      </ClientOnly>
-      {/* The mega menu and mobile menu only mount their sub-links while open, so without this
-          list every sub-category link was missing from the server HTML (crawlers never hover),
-          and keyboard/screen-reader users could not reach them. Always rendered, visually hidden. */}
-      <nav aria-label="All categories" className="sr-only">
-        <ul>
-          {NAV_ITEMS.filter((item) => item.megaMenu?.columns?.length).map((item) => (
-            <li key={item.id}>
-              <Link href={item.href} prefetch={false}>{item.label}</Link>
-              <ul>
-                {item.megaMenu!.columns.map((column) => (
-                  <li key={column.id}>
-                    {column.href ? <Link href={column.href} prefetch={false}>{column.title || item.label}</Link> : column.title}
-                    <ul>
-                      {column.links.map((link) => (
-                        <li key={link.id}>
-                          <Link href={link.href} prefetch={false}>{link.label}</Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <Suspense fallback={null}>
+        <SearchQuerySync onQuery={setSearchQuery} />
+      </Suspense>
       {/* Contact Strip (Desktop Only) */}
       <div className="hidden lg:flex w-full bg-brand-cream border-b border-gray-100 h-10 items-center">
         <div className="w-full px-6 lg:px-10 xl:px-16 flex justify-between items-center text-[10px] font-bold tracking-[0.15em] text-gray-700 uppercase">
@@ -509,7 +486,6 @@ export const Navbar = () => {
                     width={200}
                     height={62}
                     className="h-12 w-auto object-contain" style={{ width: "auto" }}
-                    priority
                   />
                 </Link>
               </div>

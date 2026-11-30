@@ -54,3 +54,6 @@ scratch/
 # backups
 /backups/
 *.bak
+
+# Legacy customer artwork uploads (now stored in WP media) — never commit
+/public/uploads/

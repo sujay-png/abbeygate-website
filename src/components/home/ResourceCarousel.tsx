@@ -92,7 +92,7 @@ export const ResourceCarousel = () => {
                 fill
                 sizes="100vw"
                 quality={75}
-                priority
+                priority={index === 0}
                 className="object-cover object-center"
               />
 

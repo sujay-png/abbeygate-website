@@ -311,6 +311,7 @@ export function ChatWindow({ isOpen, onClose, onTicketResolved }: ChatWindowProp
     try {
       localStorage.removeItem('abbeygate_chat_ticket_id');
       localStorage.removeItem('abbeygate_chat_ticket_num');
+      localStorage.removeItem('abbeygate_chat_ticket_token');
       localStorage.removeItem('abbeygate_chat_seen_staff_count');
     } catch {}
 
@@ -318,6 +319,7 @@ export function ChatWindow({ isOpen, onClose, onTicketResolved }: ChatWindowProp
 
     setActiveTicketId(null);
     setActiveTicketNumber(null);
+    setActiveTicketToken(null);
     setTicketStatus(null);
     setSelectedTopic(null);
     setSelectedOrder(null);

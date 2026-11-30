@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Didact_Gothic, Work_Sans, Josefin_Sans } from "next/font/google";
+import { Josefin_Sans } from "next/font/google";
 import "./globals.css";
 import { Suspense } from "react";
 import { CartProvider } from '@/features/cart/context/CartContext';
@@ -8,22 +8,10 @@ import { LenisProvider } from '@/components/layout/LenisProvider';
 import { VatProvider } from '@/context/VatContext';
 import { SiteChrome } from '@/components/layout/SiteChrome';
 import { NavigationTracker } from '@/components/layout/NavigationTracker';
-import { ClientOnly } from '@/components/layout/ClientOnly';
 import Script from 'next/script';
 
-const didactGothic = Didact_Gothic({
-  weight: "400",
-  variable: "--font-didact-gothic",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const workSans = Work_Sans({
-  variable: "--font-work-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
+// Only Josefin Sans is loaded: globals.css maps font-didact / font-work / font-sans to it,
+// so Didact Gothic and Work Sans were downloaded on every page but never rendered.
 const josefinSans = Josefin_Sans({
   variable: "--font-josefin-sans",
   subsets: ["latin"],
@@ -48,8 +36,8 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      // favicon.svg was dropped: it was a 1MB SVG wrapping a bitmap. The PNG/ICO cover all browsers.
       { url: '/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
-      { url: '/favicon.svg', type: 'image/svg+xml' },
     ],
     shortcut: '/favicon.ico',
     apple: [
@@ -76,7 +64,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${didactGothic.variable} ${workSans.variable} ${josefinSans.variable} antialiased bg-brand-cream`}
+      className={`${josefinSans.variable} antialiased bg-brand-cream`}
       style={{ colorScheme: "light" }}
       suppressHydrationWarning
     >
@@ -92,13 +80,9 @@ export default function RootLayout({
       >
         {isGa4Production && (
           <>
-            {/* Client-only: it renders nothing, and rendering it on the server would add a
-                client-side-rendering bailout marker (<!--$!-->) to every page's HTML. */}
-            <ClientOnly>
-              <Suspense fallback={null}>
-                <NavigationTracker />
-              </Suspense>
-            </ClientOnly>
+            <Suspense fallback={null}>
+              <NavigationTracker />
+            </Suspense>
             {/* GA4 Script (Production Only) */}
             <Script
               src="https://www.googletagmanager.com/gtag/js?id=G-9H299B89WM"
@@ -135,10 +119,6 @@ export default function RootLayout({
         <VatProvider>
           <LenisProvider>
             <CartProvider>
-              {/* Deliberately NOT wrapped in <Suspense fallback={null}>. A boundary here turns any
-                  client-only bailout inside the header/page (e.g. an unwrapped useSearchParams)
-                  into an empty server-rendered <body>, which hid all content from Google.
-                  Without it, such a mistake fails `next build` instead of shipping silently. */}
               <SiteChrome>{children}</SiteChrome>
               <Toaster position="bottom-left" toastOptions={{ duration: 4000, style: { background: '#341a3d', color: '#fff' } }} />
             </CartProvider>

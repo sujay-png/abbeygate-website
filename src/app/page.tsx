@@ -1,5 +1,4 @@
-import { Hero, FeaturedProducts, Categories, TrustIndicators, ResourceCarousel, FAQ } from "@/components/home";
-import { CustomisationCTA } from "@/components/shared/CustomisationCTA";
+import { Hero, FeaturedProducts, Categories, TrustIndicators } from "@/components/home";
 import { LatestBlog } from "@/components/shared/LatestBlog";
 import type { Metadata } from "next";
 import { getSEOMetadata, jsonLd, SITE_URL } from "@/lib/seo";
@@ -14,12 +13,8 @@ export default function Home() {
       <Hero />
       <Categories />
       <FeaturedProducts />
-      <TrustIndicators/>
-      <ResourceCarousel />
-      <FAQ />
       <LatestBlog />
-      <CustomisationCTA/>
-      {/* Other home components will go here */}
+      <TrustIndicators />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

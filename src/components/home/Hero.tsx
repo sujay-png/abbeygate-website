@@ -1,93 +1,80 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import Image from 'next/image';
 import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../ui/Button';
 
-const SLIDES = [
+interface HeroSlide {
+  id: number;
+  title: string;
+  description: string;
+  /** Solid bg colour for the left content panel on desktop (md+) */
+  desktopBgClass: string;
+  /** Gradient that covers the full image on mobile so text is readable */
+  mobileGradient: string;
+  isDark: boolean;
+  image: string;
+  imageAlt: string;
+  cta1: { label: string; href: string };
+  cta2: { label: string; href: string };
+}
+
+const SLIDES: HeroSlide[] = [
   {
     id: 1,
-    category: 'Notebooks',
-    title: (
-      <>
-        Your Brand, Our<br />
-        Craftsmanship
-      </>
-    ),
+    title: 'Welcome to Abbeygate Business!',
     description:
-      'Elevate your corporate gifting and bespoke merchandise with our expertly customised leather goods',
-    bgImage:
-      '/images/banners/hero-banner.png',
-    cta1: <>Shop Express</>,
-    cta1Link: '/collection/notebooks',
-    cta2: <>Bespoke Orders</>,
-    cta2Link: '/quote',
+      'Our new site allows you to choose from our Abbeygate England crafted products, add your branding & customisations and order online!',
+    desktopBgClass: 'md:bg-brand-soft',
+    mobileGradient: 'bg-gradient-to-b from-[#C1DDDD]/90 via-[#C1DDDD]/75 to-[#C1DDDD]/30',
+    isDark: false,
+    image: '/images/hero/slide-1.jpeg',
+    imageAlt: 'Abbeygate Business crafted diaries and notebooks',
+    cta1: { label: 'Shop Diaries', href: '/diaries' },
+    cta2: { label: 'Shop Notebooks', href: '/notebooks' },
   },
   {
     id: 2,
-    category: 'Diaries',
-    title: (
-      <>
-        Plan Your Year<br />
-        In Style
-      </>
-    ),
+    title: '2027 Business Diaries',
+    description: 'Still time to order your branded 2027 diaries & matching notebooks',
+    desktopBgClass: 'md:bg-[#452451]',
+    mobileGradient: 'bg-gradient-to-b from-[#452451]/90 via-[#452451]/75 to-[#452451]/30',
+    isDark: true,
+    image: '/images/hero/slide-2.jpeg',
+    imageAlt: 'Branded 2027 business diaries and matching notebooks',
+    cta1: { label: 'Shop Diaries', href: '/diaries' },
+    cta2: { label: 'Get Inspiration', href: '/bespoke/personalisation' },
+  },
+  {
+    id: 3,
+    title: 'Corporate Gifts',
     description:
-      'Explore our beautifully crafted diaries tailored to keep you organised while making a statement.',
-    bgImage:
-      '/images/banners/hero-banner-2.png',
-    cta1: <>Shop All</>,
-    cta1Link: '/collection/diaries',
-    cta2: <>Request a Sample</>,
-    cta2Link: '/contact',
+      'Still looking for stylish Christmas gifts for your best clients? Order online or Contact Us for customisations.',
+    desktopBgClass: 'md:bg-brand-gold',
+    mobileGradient: 'bg-gradient-to-b from-[#D1B051]/90 via-[#D1B051]/75 to-[#D1B051]/30',
+    isDark: false,
+    image: '/images/hero/slide-3.jpeg',
+    imageAlt: 'Corporate Christmas gifts and custom leather goods',
+    cta1: { label: 'Shop Gifts', href: '/custom-gifts' },
+    cta2: { label: 'Request A Quote', href: '/quote' },
   },
 ];
 
-const EMBLA_OPTIONS = { loop: true, watchDrag: true, duration: 60 };
-const EMBLA_PLUGINS = [Autoplay({ delay: 6000, stopOnInteraction: false })];
-
-interface NavControlsProps {
-  scrollSnaps: number[];
-  selectedIndex: number;
-  scrollTo: (index: number) => void;
-  scrollPrev: () => void;
-  scrollNext: () => void;
-}
-
-const NavControls = ({ scrollSnaps, selectedIndex, scrollTo, scrollPrev, scrollNext }: NavControlsProps) => (
-  <>
-    <div className="flex items-center gap-2">
-      {scrollSnaps.map((_, index) => (
-        <button
-          key={index}
-          onClick={() => scrollTo(index)}
-          className={`hero-bullet ${index === selectedIndex ? 'hero-bullet-active' : ''}`}
-          aria-label={`Go to slide ${index + 1}`}
-        />
-      ))}
-    </div>
-    <div className="flex items-center gap-3">
-      <button onClick={scrollPrev} className="text-brand-primary-dark hover:text-gray-600 transition-colors" aria-label="Previous slide">
-        <ChevronLeft className="w-7 h-7 sm:w-8 sm:h-8" strokeWidth={1.5} />
-      </button>
-      <button onClick={scrollNext} className="text-brand-primary-dark hover:text-gray-600 transition-colors" aria-label="Next slide">
-        <ChevronRight className="w-7 h-7 sm:w-8 sm:h-8" strokeWidth={1.5} />
-      </button>
-    </div>
-  </>
-);
+const EMBLA_OPTIONS = { loop: true, watchDrag: true, duration: 45 };
 
 export const Hero = () => {
-  const [emblaRef, emblaApi] = useEmblaCarousel(EMBLA_OPTIONS, EMBLA_PLUGINS);
+  const [plugins] = useState(() => [
+    Autoplay({ delay: 3000, stopOnInteraction: false, stopOnMouseEnter: true }),
+  ]);
+  const [emblaRef, emblaApi] = useEmblaCarousel(EMBLA_OPTIONS, plugins);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [scrollSnaps, setScrollSnaps] = useState<number[]>([]);
 
-  const scrollPrev = useCallback(() => emblaApi && emblaApi.scrollPrev(), [emblaApi]);
-  const scrollNext = useCallback(() => emblaApi && emblaApi.scrollNext(), [emblaApi]);
-  const scrollTo = useCallback((index: number) => emblaApi && emblaApi.scrollTo(index), [emblaApi]);
+  const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
+  const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
+  const scrollTo = useCallback((index: number) => emblaApi?.scrollTo(index), [emblaApi]);
 
   const onSelect = useCallback(() => {
     if (!emblaApi) return;
@@ -96,66 +83,114 @@ export const Hero = () => {
 
   useEffect(() => {
     if (!emblaApi) return;
-    setScrollSnaps(emblaApi.scrollSnapList());
+    emblaApi.on('init', onSelect);
     emblaApi.on('select', onSelect);
     emblaApi.on('reInit', onSelect);
-    onSelect();
-
     return () => {
+      emblaApi.off('init', onSelect);
       emblaApi.off('select', onSelect);
       emblaApi.off('reInit', onSelect);
     };
   }, [emblaApi, onSelect]);
 
   return (
-    <section className="relative w-full h-[calc(100vh-80px)] lg:h-[calc(100vh-162px)] overflow-hidden bg-brand-cream">
-      <div className="overflow-hidden w-full h-full touch-pan-y" ref={emblaRef}>
-
-        <div
-          className="flex w-full h-full"
-          style={{
-            willChange: 'transform',
-            backfaceVisibility: 'hidden',
-          }}
-        >
+    <section
+      className="group/hero relative w-full overflow-hidden bg-brand-cream"
+      aria-roledescription="carousel"
+      aria-label="Homepage Highlights"
+    >
+      <div className="overflow-hidden w-full touch-pan-y" ref={emblaRef}>
+        <div className="flex w-full" style={{ willChange: 'transform', backfaceVisibility: 'hidden' }}>
           {SLIDES.map((slide, index) => (
-            <div key={slide.id} className="relative flex-[0_0_100%] min-w-0 h-full">
-              <Image
-                src={slide.bgImage}
-                alt={slide.category ? `${slide.category} - Abbeygate Corporate Merchandise` : 'Abbeygate Corporate Merchandise'}
-                fill
-                priority={index === 0}
-                quality={85}
-                sizes="100vw"
-                className="object-cover object-center"
-              />
+            <div key={slide.id} className="flex-[0_0_100%] min-w-0">
+              {/*
+               * Layout:
+               *  Mobile  — full-bleed photo, brand gradient over full image, content pinned to top-left
+               *  Desktop — 5-col solid brand panel left | 7-col photo right
+               */}
+              <div
+                className="relative h-(--hero-h) min-h-[520px] md:min-h-[480px] md:grid md:grid-cols-12"
+                style={{ '--hero-h': 'calc(100svh - var(--site-header-h, 80px))' } as CSSProperties}
+              >
+                {/* Full-bleed photo — always covers entire slide */}
+                <div className="absolute inset-0 md:col-span-7 md:col-start-6 md:relative md:inset-auto">
+                  <Image
+                    src={slide.image}
+                    alt={slide.imageAlt}
+                    fill
+                    priority={index === 0}
+                    quality={85}
+                    sizes="(max-width: 768px) 100vw, 60vw"
+                    className="object-cover object-center"
+                  />
+                  {/* Mobile-only: gradient scrim so text is legible over the photo */}
+                  <div
+                    className={`md:hidden absolute inset-0 ${slide.mobileGradient} pointer-events-none`}
+                    aria-hidden="true"
+                  />
+                </div>
 
-              <div className="absolute top-0 left-0 h-full w-full md:w-[50%] lg:w-[45%] xl:w-[40%] bg-gradient-to-r from-white/95 via-white/80 to-transparent flex flex-col justify-center px-8 md:px-12 z-10 pointer-events-none">
-                <p className="text-[21px] font-didact font-normal text-brand-primary-dark mb-6">
-                  {slide.category}
-                </p>
+                {/* Content panel
+                 *  Mobile:  absolute, top-left, transparent bg (gradient above handles contrast)
+                 *  Desktop: in-flow 5-col solid brand colour
+                 */}
+                <div
+                  className={`
+                    absolute inset-0 z-10
+                    md:static md:col-span-5 md:col-start-1 md:row-start-1
+                    ${slide.desktopBgClass}
+                    flex flex-col justify-center
+                    px-7 pt-10 pb-6
+                    md:pt-16 md:pb-10 md:pl-20 md:pr-8
+                    lg:pt-24 lg:pl-28 lg:pr-10 xl:pl-32
+                  `}
+                >
+                  {index === 0 ? (
+                    <h1
+                      className={`font-josefin text-[28px] sm:text-[34px] lg:text-[40px] font-bold leading-[1.18] mb-3 md:mb-4 ${
+                        slide.isDark ? 'text-white' : 'text-brand-primary-dark'
+                      }`}
+                    >
+                      {slide.title}
+                    </h1>
+                  ) : (
+                    <h2
+                      className={`font-josefin text-[28px] sm:text-[34px] lg:text-[40px] font-bold leading-[1.18] mb-3 md:mb-4 ${
+                        slide.isDark ? 'text-white' : 'text-brand-primary-dark'
+                      }`}
+                    >
+                      {slide.title}
+                    </h2>
+                  )}
 
-                {index === 0 ? (
-                  <h1 className="font-josefin text-[40px] font-bold text-brand-primary-dark leading-[1.2] mb-6">
-                    {slide.title}
-                  </h1>
-                ) : (
-                  <h2 className="font-josefin text-[40px] font-bold text-brand-primary-dark leading-[1.2] mb-6">
-                    {slide.title}
-                  </h2>
-                )}
+                  <p
+                    className={`font-work text-[15px] sm:text-[17px] leading-relaxed mb-7 md:mb-8 max-w-sm md:max-w-md ${
+                      slide.isDark ? 'text-white/95' : 'text-brand-primary-dark'
+                    }`}
+                  >
+                    {slide.description}
+                  </p>
 
-                <p className="font-work text-[20px] text-brand-primary-dark leading-relaxed mb-10 max-w-md font-normal">
-                  {slide.description}
-                </p>
-
-                <div className="flex flex-row flex-wrap gap-3 sm:gap-4 pointer-events-auto">
-                  <Button href={slide.cta1Link} variant="primary" className="text-[14px] sm:text-[16px] px-5 sm:px-6">
-                    {slide.cta1}
-                  </Button>
-                  <Button href={slide.cta2Link} variant="outline" className="text-[14px] sm:text-[16px] px-5 sm:px-6">
-                    {slide.cta2}
-                  </Button>
+                  <div className="flex flex-row flex-wrap gap-3 sm:gap-4">
+                    <Button
+                      href={slide.cta1.href}
+                      variant={slide.isDark ? 'white' : 'primary'}
+                      className="text-[14px] sm:text-[15px] px-5 sm:px-6"
+                    >
+                      {slide.cta1.label}
+                    </Button>
+                    <Button
+                      href={slide.cta2.href}
+                      variant="outline"
+                      className={`text-[14px] sm:text-[15px] px-5 sm:px-6 ${
+                        slide.isDark
+                          ? '!border-white !text-white hover:!bg-white/15'
+                          : 'bg-white/70 hover:bg-white'
+                      }`}
+                    >
+                      {slide.cta2.label}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -163,34 +198,40 @@ export const Hero = () => {
         </div>
       </div>
 
-      {/* Nav — bottom-anchored overlay on the image at all breakpoints */}
-      <div className="flex absolute bottom-6 md:bottom-12 left-6 right-6 md:left-auto md:right-12 z-20 items-center justify-between md:justify-end gap-6">
-        <NavControls
-          scrollSnaps={scrollSnaps}
-          selectedIndex={selectedIndex}
-          scrollTo={scrollTo}
-          scrollPrev={scrollPrev}
-          scrollNext={scrollNext}
-        />
-      </div>
+      {/* Hover-reveal side arrows (desktop only) */}
+      <button
+        type="button"
+        onClick={scrollPrev}
+        className="hidden sm:flex items-center justify-center absolute left-3 md:left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/75 hover:bg-white text-brand-primary-dark shadow-sm opacity-0 group-hover/hero:opacity-100 focus:opacity-100 transition-opacity duration-200"
+        aria-label="Previous slide"
+      >
+        <ChevronLeft className="w-5 h-5" strokeWidth={1.75} />
+      </button>
+      <button
+        type="button"
+        onClick={scrollNext}
+        className="hidden sm:flex items-center justify-center absolute right-3 md:right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-white/75 hover:bg-white text-brand-primary-dark shadow-sm opacity-0 group-hover/hero:opacity-100 focus:opacity-100 transition-opacity duration-200"
+        aria-label="Next slide"
+      >
+        <ChevronRight className="w-5 h-5" strokeWidth={1.75} />
+      </button>
 
-      <style jsx global>{`
-        .hero-bullet {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          background-color: rgba(118, 120, 124, 0.55);
-          cursor: pointer;
-          transition: all 0.3s ease;
-          display: inline-block;
-          padding: 0;
-          border: none;
-        }
-        .hero-bullet-active {
-          background-color: var(--brand-primary);
-          transform: scale(1.2);
-        }
-      `}</style>
+      {/* Dots — bottom of image area on mobile, centred under photo panel on desktop */}
+      <div className="absolute bottom-6 left-7 md:left-[70.83%] md:-translate-x-1/2 md:bottom-5 z-20 flex items-center gap-2">
+        {SLIDES.map((slide, index) => (
+          <button
+            key={slide.id}
+            type="button"
+            onClick={() => scrollTo(index)}
+            className={`h-2 rounded-full transition-all duration-300 border-0 p-0 shadow-xs ${
+              index === selectedIndex
+                ? 'w-6 bg-brand-primary'
+                : 'w-2 bg-white/70 hover:bg-white'
+            }`}
+            aria-label={`Go to slide ${index + 1}`}
+          />
+        ))}
+      </div>
     </section>
   );
 };
