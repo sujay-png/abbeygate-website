@@ -113,13 +113,14 @@ export const Hero = () => {
                 style={{ '--hero-h': 'calc(100svh - var(--site-header-h, 80px))' } as CSSProperties}
               >
                 {/* Full-bleed photo — always covers entire slide */}
-                <div className="absolute inset-0 md:col-span-7 md:col-start-6 md:relative md:inset-auto">
+                <div className="absolute inset-0 md:col-span-7 md:col-start-6 md:row-start-1 md:relative md:inset-auto md:h-full">
                   <Image
                     src={slide.image}
                     alt={slide.imageAlt}
                     fill
                     priority={index === 0}
-                    quality={85}
+                    loading="eager"
+                    quality={80}
                     sizes="(max-width: 768px) 100vw, 60vw"
                     className="object-cover object-center"
                   />

@@ -2,8 +2,8 @@ export const termsData = {
   title: "Terms & Conditions",
   lastUpdated: "Last updated: 19 May 2026",
   intro: `
-    <p>Welcome to Abbeygate England. We take pride in creating thoughtfully crafted leather goods, stationery and bespoke products with a focus on quality, craftsmanship and attention to detail.</p>
-    <p>These Terms & Conditions (“Terms”) govern the sale of goods and services by Abbeygate Manufacturing Company Ltd, trading as Abbeygate England (“Abbeygate England”, “we”, “us” or “our”) to business and retail customers (“Customer”, “you” or “your”).</p>
+    <p>Welcome to Abbeygate Business. We take pride in creating thoughtfully crafted leather goods, stationery and bespoke products with a focus on quality, craftsmanship and attention to detail.</p>
+    <p>These Terms & Conditions (“Terms”) govern the sale of goods and services by Abbeygate Manufacturing Company Ltd, trading as Abbeygate Business (“Abbeygate Business”, “we”, “us” or “our”) to business and retail customers (“Customer”, “you” or “your”).</p>
     <p>Please read these Terms carefully before placing an order with us. By placing an order through our website, by purchase order, email correspondence or otherwise, you agree to be bound by these Terms.</p>
     <p>These Terms should be read alongside our Privacy Policy, Cookies Policy and Refund & Returns Policy available on our website.</p>
     <p>Nothing within these Terms affects your statutory rights under applicable UK law.</p>
@@ -12,7 +12,7 @@ export const termsData = {
     {
       title: "1. Company Information",
       content: `
-        <p>Abbeygate Manufacturing Company Ltd<br>Trading as Abbeygate England</p>
+        <p>Abbeygate Manufacturing Company Ltd<br>Trading as Abbeygate Business</p>
         <p>Registered in England and Wales<br>Company Number: 12623021</p>
         <p>VAT Number: 357928352</p>
         <p>Registered Office & Trading Address:<br>Portland Street<br>Walsall<br>WS2 8AA<br>United Kingdom</p>
@@ -26,7 +26,7 @@ export const termsData = {
       content: `
         <p>In these Terms:</p>
         <ul class="list-disc pl-5 mb-4">
-          <li>“Company”, “Abbeygate England”, “we”, “us” or “our” means Abbeygate Manufacturing Company Ltd.</li>
+          <li>“Company”, “Abbeygate Business”, “we”, “us” or “our” means Abbeygate Manufacturing Company Ltd.</li>
           <li>“Customer”, “you” or “your” means the individual, business or organisation purchasing Goods from us.</li>
           <li>“Contract” means the agreement between us and the Customer for the sale and purchase of Goods.</li>
           <li>“Goods” means all products, services, bespoke items, personalised items or related materials supplied by us.</li>

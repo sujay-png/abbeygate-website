@@ -2,12 +2,12 @@ export const cookiesData = {
   title: "Cookies Policy",
   lastUpdated: "Last updated: 19 May 2026",
   intro: `
-    <p>This Cookies Policy explains how Abbeygate Manufacturing Company Ltd, trading as Abbeygate England (“Abbeygate England”, “we”, “us” or “our”), uses cookies and similar technologies when you visit and interact with our website.</p>
+    <p>This Cookies Policy explains how Abbeygate Manufacturing Company Ltd, trading as Abbeygate Business (“Abbeygate Business”, “we”, “us” or “our”), uses cookies and similar technologies when you visit and interact with our website.</p>
     <p>Please also refer to our Privacy Policy for further information about how we collect, use and protect personal information.</p>
     <p>Essential cookies required for the operation of the website are used automatically. Non-essential cookies, including analytics, functionality and marketing cookies, will only be used where you have provided consent through our cookie banner or cookie preferences tool.</p>
     <p>If you have any questions regarding this Cookies Policy, please contact:</p>
     <p class="mt-4">
-      Abbeygate England<br>
+      Abbeygate Business<br>
       <a href="mailto:support@abbeygate-england.com" class="text-rose-400 hover:text-rose-500 underline">support@abbeygate-england.com</a>
     </p>
     <p>Website: <a href="https://abbeygate-business.com" class="text-rose-400 hover:text-rose-500 underline" target="_blank" rel="noopener noreferrer">abbeygate-business.com</a></p>

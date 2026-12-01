@@ -158,7 +158,7 @@ describe('ecommerce GA4 currency units and purchase tracking', () => {
 
     expect(window.gtag).toHaveBeenCalledWith('event', 'purchase', {
       transaction_id: '6682',
-      affiliation: 'Abbeygate England',
+      affiliation: 'Abbeygate Business',
       value: 59.4,
       tax: 9.9,
       shipping: 15.75,

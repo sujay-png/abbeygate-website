@@ -63,7 +63,7 @@ export const mapProductToGa4Item = (product: StoreProduct, quantity: number = 1,
   return {
     item_id: product.sku || product.id.toString(),
     item_name: product.name,
-    affiliation: 'Abbeygate England',
+    affiliation: 'Abbeygate Business',
     index,
     item_brand: 'Abbeygate',
     item_category: category,
@@ -77,7 +77,7 @@ export const mapCartItemToGa4Item = (item: CartItem, index?: number): Ga4Ecommer
   return {
     item_id: item.sku || item.productId.toString(),
     item_name: item.name,
-    affiliation: 'Abbeygate England',
+    affiliation: 'Abbeygate Business',
     index,
     item_brand: 'Abbeygate',
     price: roundCurrency(item.price),
@@ -169,7 +169,7 @@ export const trackPurchase = (
     pushToDataLayer('purchase', {
       ecommerce: {
         transaction_id: payload.transactionId,
-        affiliation: 'Abbeygate England',
+        affiliation: 'Abbeygate Business',
         value: roundCurrency(payload.value),
         tax: roundCurrency(payload.tax ?? 0),
         shipping: roundCurrency(payload.shipping ?? 0),
@@ -177,7 +177,7 @@ export const trackPurchase = (
         items: (payload.items || []).map((item, index) => ({
           item_id: item.item_id,
           item_name: item.item_name,
-          affiliation: 'Abbeygate England',
+          affiliation: 'Abbeygate Business',
           item_brand: 'Abbeygate',
           index,
           price: roundCurrency(item.price),
@@ -191,7 +191,7 @@ export const trackPurchase = (
   pushToDataLayer('purchase', {
     ecommerce: {
       transaction_id: transactionIdOrPayload,
-      affiliation: 'Abbeygate England',
+      affiliation: 'Abbeygate Business',
       value: roundCurrency(totalValue ?? 0),
       tax: roundCurrency(tax ?? 0),
       shipping: roundCurrency(shipping ?? 0),

@@ -2,14 +2,14 @@ export const privacyData = {
   title: "Privacy policy",
   lastUpdated: "Last updated: 19 May 2026",
   intro: `
-    <p>At Abbeygate England, we are committed to protecting your privacy and handling your personal information with care, transparency and respect.</p>
-    <p>This Privacy Policy explains how Abbeygate Manufacturing Company Ltd, trading as Abbeygate England ("Abbeygate England", "we", "us" or "our"), collects, uses, stores and protects your personal information when you visit our website, place an order, contact us or otherwise interact with our services.</p>
+    <p>At Abbeygate Business, we are committed to protecting your privacy and handling your personal information with care, transparency and respect.</p>
+    <p>This Privacy Policy explains how Abbeygate Manufacturing Company Ltd, trading as Abbeygate Business ("Abbeygate Business", "we", "us" or "our"), collects, uses, stores and protects your personal information when you visit our website, place an order, contact us or otherwise interact with our services.</p>
   `,
   sections: [
     {
       title: "1. Who We Are",
       content: `
-        <p>Abbeygate Manufacturing Company Ltd, trading as Abbeygate England, is a company registered in England and Wales under company number 12623021.</p>
+        <p>Abbeygate Manufacturing Company Ltd, trading as Abbeygate Business, is a company registered in England and Wales under company number 12623021.</p>
         <p>Registered office and trading address:</p>
         <p>Abbeygate Manufacturing Company Ltd<br>
         Portland Street<br>

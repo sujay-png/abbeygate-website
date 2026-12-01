@@ -2,7 +2,7 @@ export const returnsData = {
   title: "Refund & Returns",
   lastUpdated: "Last updated: 19 May 2026",
   intro: `
-    <p>At Abbeygate England, we take pride in the quality, craftsmanship and attention to detail of every product we create. We hope you are delighted with your order. However, if something is not quite right, we will always do our best to help.</p>
+    <p>At Abbeygate Business, we take pride in the quality, craftsmanship and attention to detail of every product we create. We hope you are delighted with your order. However, if something is not quite right, we will always do our best to help.</p>
     <p>We are committed to handling all returns and enquiries fairly, reasonably and with care.</p>
     <p>Please read this Policy alongside our Terms & Conditions available on our website.</p>
     <p>Additional terms may apply to trade, wholesale, bespoke or commercial orders.</p>
@@ -14,7 +14,7 @@ export const returnsData = {
       content: `
         <p>If you have any questions regarding returns, refunds or cancellations, our team will be happy to help:</p>
         <p class="mt-4">
-          Abbeygate England<br>
+          Abbeygate Business<br>
           <a href="mailto:support@abbeygate-england.com" class="text-rose-400 hover:text-rose-500 underline">support@abbeygate-england.com</a>
         </p>
         <p>Website: <a href="https://abbeygate-business.com" class="text-rose-400 hover:text-rose-500 underline" target="_blank" rel="noopener noreferrer">abbeygate-business.com</a></p>
