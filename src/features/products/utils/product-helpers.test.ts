@@ -43,12 +43,14 @@ describe('getProductImageTransform', () => {
     expect(getProductImageTransform(green)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 0 });
   });
 
-  it('rotates horizontally-shot luggage tags (rotate 90)', () => {
+  it('keeps all luggage tags in horizontal orientation (rotate 0)', () => {
     const chelseaTag = makeMockProduct('Chelsea Leather Luggage Tag', ['luggage-tags', 'chelsea']);
     const windsorTag = makeMockProduct('Windsor Collection Luggage Tag', ['luggage-tags', 'windsor']);
+    const dorchesterTag = makeMockProduct('Dorchester Large Luggage Tag', ['luggage-tags', 'dorchester-collection']);
 
-    expect(getProductImageTransform(chelseaTag)).toEqual({ rotate: 90, scaleX: 1, imagePadding: 4 });
-    expect(getProductImageTransform(windsorTag)).toEqual({ rotate: 90, scaleX: 1, imagePadding: 4 });
+    expect(getProductImageTransform(chelseaTag)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 4 });
+    expect(getProductImageTransform(windsorTag)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 4 });
+    expect(getProductImageTransform(dorchesterTag)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 4 });
   });
 
   it('keeps multi-purpose card holders in landscape/natural orientation (rotate 0)', () => {
@@ -56,9 +58,11 @@ describe('getProductImageTransform', () => {
     expect(getProductImageTransform(chelseaMulti)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 0 });
   });
 
-  it('flips oval key fobs horizontally so split-ring is on left', () => {
+  it('keeps oval and rectangle key fobs unflipped so split-ring stays on left', () => {
     const ovalFob = makeMockProduct('Dorchester Collection Key Fob', ['key-rings']);
-    expect(getProductImageTransform(ovalFob)).toEqual({ rotate: 0, scaleX: -1, imagePadding: 0 });
+    const rectFob = makeMockProduct('Dorchester Rectangle Key Fob', ['key-rings']);
+    expect(getProductImageTransform(ovalFob)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 0 });
+    expect(getProductImageTransform(rectFob)).toEqual({ rotate: 0, scaleX: 1, imagePadding: 0 });
   });
 });
 

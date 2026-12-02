@@ -31,7 +31,7 @@ const SLIDES: HeroSlide[] = [
     desktopBgClass: 'md:bg-brand-soft',
     mobileGradient: 'bg-gradient-to-b from-[#C1DDDD]/90 via-[#C1DDDD]/75 to-[#C1DDDD]/30',
     isDark: false,
-    image: '/images/hero/slide-1.jpeg',
+    image: '/images/hero/slide-1.jpg',
     imageAlt: 'Abbeygate Business crafted diaries and notebooks',
     cta1: { label: 'Shop Diaries', href: '/diaries' },
     cta2: { label: 'Shop Notebooks', href: '/notebooks' },
@@ -108,9 +108,14 @@ export const Hero = () => {
                *  Mobile  — full-bleed photo, brand gradient over full image, content pinned to top-left
                *  Desktop — 5-col solid brand panel left | 7-col photo right
                */}
+              {/*
+               * Height ≈ 60% of the old full-viewport hero. Clamped with a hard max so
+               * very tall viewports (e.g. Googlebot's rendering viewport) don't blow the
+               * slide up to thousands of px and push the copy off-screen.
+               */}
               <div
-                className="relative h-(--hero-h) min-h-[520px] md:min-h-[480px] md:grid md:grid-cols-12"
-                style={{ '--hero-h': 'calc(100svh - var(--site-header-h, 80px))' } as CSSProperties}
+                className="relative h-(--hero-h) md:grid md:grid-cols-12"
+                style={{ '--hero-h': 'clamp(420px, calc((100svh - var(--site-header-h, 80px)) * 0.6), 540px)' } as CSSProperties}
               >
                 {/* Full-bleed photo — always covers entire slide */}
                 <div className="absolute inset-0 md:col-span-7 md:col-start-6 md:row-start-1 md:relative md:inset-auto md:h-full">
@@ -141,9 +146,9 @@ export const Hero = () => {
                     md:static md:col-span-5 md:col-start-1 md:row-start-1
                     ${slide.desktopBgClass}
                     flex flex-col justify-center
-                    px-7 pt-10 pb-6
-                    md:pt-16 md:pb-10 md:pl-20 md:pr-8
-                    lg:pt-24 lg:pl-28 lg:pr-10 xl:pl-32
+                    px-7 pt-8 pb-12
+                    md:py-10 md:pl-20 md:pr-8
+                    lg:pl-28 lg:pr-10 xl:pl-32
                   `}
                 >
                   {index === 0 ? (

@@ -108,6 +108,15 @@ input[type="password"]::-ms-clear {
   display: none;
 }
 
+/* Hide scrollbar but keep scroll/swipe working */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom minimal scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;

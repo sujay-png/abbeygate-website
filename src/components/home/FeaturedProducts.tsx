@@ -2,6 +2,7 @@ import { Container } from "../ui/Container";
 import { ProductCard } from "../ui/ProductCard";
 import { Button } from "../ui/Button";
 import { ArrowIcon } from "../ui/ArrowIcon";
+import { ProductScroller } from "./ProductScroller";
 import { getFeaturedStoreProducts } from "@/features/products/services/store-products";
 import { getProductLowestPriceMap } from "@/features/products/services/pricing";
 import { getProductBaseAmount, stripHtml } from "@/features/products/utils/product-helpers";
@@ -38,7 +39,7 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
         </div>
 
         {products.length > 0 ? (
-          <div className="flex flex-nowrap gap-5 md:gap-6 overflow-x-auto pb-6 snap-x snap-mandatory custom-scrollbar">
+          <ProductScroller>
             {products.map((product) => (
               <div
                 key={product.id}
@@ -54,7 +55,7 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
                 />
               </div>
             ))}
-          </div>
+          </ProductScroller>
         ) : (
           <p className="text-center text-gray-500 py-8">
             Check back soon for our latest featured products!

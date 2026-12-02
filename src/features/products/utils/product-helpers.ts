@@ -222,9 +222,11 @@ export function stripHtml(html: string): string {
 /**
  * Returns CSS transform values needed to normalise a product image on the PLP.
  *
- * Rules (derived from pixel-level image analysis of all product images):
- *  - Chelsea / Windsor Luggage Tags   → photographed horizontally → rotate 90°
- *  - Dorchester Collection Key Fobs   → oval key fob, split-ring on RIGHT → flip horizontally (scaleX -1)
+ * Rules (verified against WooCommerce media assets):
+ *  - All Luggage Tags (Chelsea, Windsor, Dorchester) are already horizontal 1200×1200
+ *    with consistent padding → keep unrotated (rotate 0, imagePadding 4).
+ *  - All Key Fobs (Oval & Rectangle) already have the split-ring on the LEFT →
+ *    keep unflipped (scaleX 1) so PLP matches PDP.
  *
  * imagePadding: extra CSS padding (%) to apply to the image container to visually
  * normalise the product size relative to other items on the PLP. A larger padding
@@ -248,36 +250,9 @@ export function getProductImageTransform(product: StoreProduct): ProductImageTra
   const hasCategory = (...slugs: string[]) => slugs.some(s => categorySlugs.includes(s));
   const nameIncludes = (...terms: string[]) => terms.every(t => nameLower.includes(t));
 
-  // Horizontal luggage tags: Chelsea & Windsor collections were shot landscape
+  // All luggage tags (Chelsea, Windsor, Dorchester) are shot horizontal on 1200×1200 canvases
   if (hasCategory('luggage-tags', 'luggage-tag') || nameIncludes('luggage')) {
-    if (nameIncludes('chelsea') || nameIncludes('windsor')) {
-      // After 90° rotation the product fills ~42% height of the square canvas.
-      // Add padding to match Dorchester vertical tags (~85% fill → ~7% padding)
-      return { rotate: 90, scaleX: 1, imagePadding: 4 };
-    }
-    // Dorchester tags are already well-padded (285×850 on 990×990)
     return { rotate: 0, scaleX: 1, imagePadding: 4 };
-  }
-
-  // Windsor/Hide multi-purpose card holders: 990×754 canvas, product ~62%W × 81%H
-  // Dorchester multi-purpose card holders: 990×990 canvas, product ~70%W × 93%H
-  // Chelsea multi-purpose card holders: 990×990 canvas, product ~72%W × 94%H
-  // Goal: all card holders appear at the same visual scale on PLP
-  if (nameIncludes('card holder') || nameIncludes('card-holder')) {
-    if (nameIncludes('windsor') || nameIncludes('hide leather')) {
-      // Landscape canvas – needs less extra padding
-      return { rotate: 0, scaleX: 1, imagePadding: 0 };
-    }
-    return { rotate: 0, scaleX: 1, imagePadding: 0 };
-  }
-
-  // Dorchester oval key fobs: ring is on the RIGHT – flip horizontally so ring is on LEFT
-  // Rectangle key fobs already have the ring on the left → no transform needed
-  if (hasCategory('key-rings', 'keychains')) {
-    const isOval = nameIncludes('collection key fob') || (nameIncludes('key fob') && !nameIncludes('rectangle') && !nameIncludes('rect'));
-    if (isOval) {
-      return { rotate: 0, scaleX: -1, imagePadding: 0 };
-    }
   }
 
   return { rotate: 0, scaleX: 1, imagePadding: 0 };
