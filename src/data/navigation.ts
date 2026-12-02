@@ -15,7 +15,6 @@ const NAV_ITEMS: NavItem[] = [
             { id: 'quarto-diaries', label: 'Quarto Diaries', href: '/collection/diaries/quarto-diaries' },
             { id: 'a4-diaries', label: 'A4 Diaries', href: '/collection/diaries/a4-diaries' },
             { id: 'real-leather-diaries', label: 'Real Leather Diaries', href: '/collection/diaries/real-leather-diaries' },
-            { id: 'faux-leather-diaries', label: 'Faux Leather Diaries', href: '/collection/diaries/faux-leather-diaries' },
             { id: 'all-diaries', label: 'All Diaries', href: '/collection/diaries' },
           ],
         },
@@ -53,22 +52,24 @@ const NAV_ITEMS: NavItem[] = [
           title: 'Travel',
           links: [
             { id: 'luggage-tags', label: 'Luggage Tags', href: '/collection/custom-gifts/luggage-tags' },
-            { id: 'document-wallets', label: 'Document Wallets', href: '/collection/custom-gifts/document-wallets' },
             { id: 'passport-wallets', label: 'Passport Wallets', href: '/collection/custom-gifts/passport-wallets' },
-            { id: 'zipped-travel-wallets', label: 'Zipped Travel Wallets', href: '/collection/custom-gifts/zipped-travel-wallets' },
-            { id: 'cosmetic-bags', label: 'Cosmetic Bags', href: '/collection/custom-gifts/cosmetic-bags' },
-            { id: 'wash-bags', label: 'Wash Bags', href: '/collection/custom-gifts/wash-bags' },
+            // Hidden until products are added (AT-0334):
+            // { id: 'document-wallets', label: 'Document Wallets', href: '/collection/custom-gifts/document-wallets' },
+            // { id: 'zipped-travel-wallets', label: 'Zipped Travel Wallets', href: '/collection/custom-gifts/zipped-travel-wallets' },
+            // { id: 'cosmetic-bags', label: 'Cosmetic Bags', href: '/collection/custom-gifts/cosmetic-bags' },
+            // { id: 'wash-bags', label: 'Wash Bags', href: '/collection/custom-gifts/wash-bags' },
           ],
         },
-        {
-          id: 'hospitality',
-          title: 'Hospitality',
-          links: [
-            { id: 'bill-holder', label: 'Bill Holder', href: '/collection/custom-gifts/bill-holder' },
-            { id: 'menu-holders', label: 'Menu Holders', href: '/collection/custom-gifts/menu-holders' },
-            { id: 'coasters', label: 'Coasters', href: '/collection/custom-gifts/coasters' },
-          ],
-        },
+        // Hidden until products are available (AT-0334):
+        // {
+        //   id: 'hospitality',
+        //   title: 'Hospitality',
+        //   links: [
+        //     { id: 'bill-holder', label: 'Bill Holder', href: '/collection/custom-gifts/bill-holder' },
+        //     { id: 'menu-holders', label: 'Menu Holders', href: '/collection/custom-gifts/menu-holders' },
+        //     { id: 'coasters', label: 'Coasters', href: '/collection/custom-gifts/coasters' },
+        //   ],
+        // },
         {
           id: 'accessories',
           title: 'Accessories',
@@ -76,9 +77,15 @@ const NAV_ITEMS: NavItem[] = [
             { id: 'card-holders', label: 'Card Holders', href: '/collection/custom-gifts/card-holders' },
             { id: 'keyrings', label: 'Keyrings', href: '/collection/custom-gifts/keyrings' },
             { id: 'pocket-wallets', label: 'Pocket Wallets', href: '/collection/custom-gifts/pocket-wallets' },
-            { id: 'pens', label: 'Pens', href: '/collection/custom-gifts/pens' },
-            { id: 'all-gifts', label: 'All Gifts', href: '/collection/custom-gifts/all' },
+            // Hidden until products are added (AT-0334):
+            // { id: 'pens', label: 'Pens', href: '/collection/custom-gifts/pens' },
           ],
+        },
+        {
+          id: 'all-gifts',
+          title: 'All Gifts',
+          href: '/collection/custom-gifts/all',
+          links: [],
         },
       ],
     },

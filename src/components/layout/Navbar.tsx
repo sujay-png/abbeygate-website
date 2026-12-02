@@ -416,7 +416,7 @@ export const Navbar = () => {
                   {activeItem?.megaMenu?.columns?.map((column) => (
                     <div key={column.id} className="min-w-[180px] px-8 first:pl-0">
                       {column.title && (
-                        <h4 className="text-[11px] font-bold tracking-widest text-gray-400 uppercase mb-4">
+                        <h4 className={`text-[11px] font-bold tracking-widest text-gray-400 uppercase ${column.links.length > 0 ? 'mb-4' : ''}`}>
                           {column.href ? (
                             <Link
                               href={column.href}
@@ -431,20 +431,22 @@ export const Navbar = () => {
                           )}
                         </h4>
                       )}
-                      <ul className="flex flex-col gap-3">
-                        {column.links.map((link) => (
-                          <li key={link.id}>
-                            <Link
-                              href={link.href}
-                              scroll={false}
-                              onClick={(e) => handleNavLinkClick(e, link.href)}
-                              className="text-[14px] text-brand-body hover:text-gray-500 transition-colors duration-300 block"
-                            >
-                              {link.label}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
+                      {column.links.length > 0 && (
+                        <ul className="flex flex-col gap-3">
+                          {column.links.map((link) => (
+                            <li key={link.id}>
+                              <Link
+                                href={link.href}
+                                scroll={false}
+                                onClick={(e) => handleNavLinkClick(e, link.href)}
+                                className="text-[14px] text-brand-body hover:text-gray-500 transition-colors duration-300 block"
+                              >
+                                {link.label}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -568,7 +570,7 @@ export const Navbar = () => {
                               {item.megaMenu?.columns?.map((column) => (
                                 <div key={column.id}>
                                   {column.title && (
-                                    <h4 className="text-xs font-bold tracking-wider text-gray-400 uppercase mb-3">
+                                    <h4 className={`text-xs font-bold tracking-wider text-gray-400 uppercase ${column.links.length > 0 ? 'mb-3' : ''}`}>
                                       {column.href ? (
                                         <Link
                                           href={column.href}
@@ -583,20 +585,22 @@ export const Navbar = () => {
                                       )}
                                     </h4>
                                   )}
-                                  <ul className="flex flex-col gap-3">
-                                    {column.links.map((link) => (
-                                      <li key={link.id}>
-                                        <Link
-                                          href={link.href}
-                                          scroll={false}
-                                          onClick={(e) => handleNavLinkClick(e, link.href)}
-                                          className="text-[15px] text-brand-body"
-                                        >
-                                          {link.label}
-                                        </Link>
-                                      </li>
-                                    ))}
-                                  </ul>
+                                  {column.links.length > 0 && (
+                                    <ul className="flex flex-col gap-3">
+                                      {column.links.map((link) => (
+                                        <li key={link.id}>
+                                          <Link
+                                            href={link.href}
+                                            scroll={false}
+                                            onClick={(e) => handleNavLinkClick(e, link.href)}
+                                            className="text-[15px] text-brand-body"
+                                          >
+                                            {link.label}
+                                          </Link>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
                                 </div>
                               ))}
                             </motion.div>

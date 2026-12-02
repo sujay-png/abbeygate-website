@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -28,8 +29,6 @@ const FOOTER_LINKS = {
 };
 
 const TRADE_BROCHURE_URL = "https://simplebooklet.com/abbeygatetradebrochure2027#page=1";
-const MAILCHIMP_ACTION_URL =
-  "https://abbeygatemanufacturing.us13.list-manage.com/subscribe/post?u=98ee814e4746bc18b8377ffdd&id=240c74cc41&f_id=008707e9f0";
 
 const TradeBrochure = () => {
   return (
@@ -106,19 +105,51 @@ const TradeBrochure = () => {
 };
 
 const NewsletterSignup = () => {
+  const [fname, setFname] = useState("");
+  const [email, setEmail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (status === "submitting") return;
+
+    setStatus("submitting");
+    setFeedbackMessage("");
+
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, fname, honeypot }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        setStatus("error");
+        setFeedbackMessage(
+          data?.error || "Could not subscribe. Please check your email and try again."
+        );
+        return;
+      }
+
+      setStatus("success");
+      setFeedbackMessage(data.message || "Thank you for signing up!");
+      setFname("");
+      setEmail("");
+    } catch {
+      setStatus("error");
+      setFeedbackMessage("Something went wrong. Please try again later.");
+    }
+  };
+
   return (
     <section className="bg-brand-cream border-b border-brand-border py-10 md:py-12">
       <Container>
         <div id="mc_embed_shell">
           <div id="mc_embed_signup">
-            <form
-              action={MAILCHIMP_ACTION_URL}
-              method="post"
-              id="mc-embedded-subscribe-form"
-              name="mc-embedded-subscribe-form"
-              className="validate flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 lg:gap-10"
-              target="_self"
-            >
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 lg:gap-10">
               <div className="max-w-md">
                 <h2 className="font-josefin text-[22px] sm:text-[26px] font-bold text-brand-primary-dark leading-tight mb-1.5">
                   Sign up to our newsletter
@@ -129,72 +160,105 @@ const NewsletterSignup = () => {
               </div>
 
               <div id="mc_embed_signup_scroll" className="flex-1 max-w-2xl">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
-                  <div className="mc-field-group flex-1">
-                    <label
-                      htmlFor="mce-FNAME"
-                      className="block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1"
-                    >
-                      First Name
-                    </label>
-                    <input
-                      type="text"
-                      name="FNAME"
-                      className="text w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none"
-                      id="mce-FNAME"
-                      placeholder="First name"
-                      defaultValue=""
-                    />
+                {status === "success" ? (
+                  <div
+                    role="status"
+                    className="rounded-sm border border-brand-accent/40 bg-brand-tint px-5 py-4 text-brand-primary-dark"
+                  >
+                    <p className="font-josefin text-[16px] font-bold">
+                      Thank you for signing up!
+                    </p>
+                    {feedbackMessage &&
+                      feedbackMessage.toLowerCase() !== "thank you for signing up!" &&
+                      feedbackMessage.toLowerCase() !== "thank you for subscribing!" && (
+                        <p className="mt-1 font-work text-[14px] text-brand-body/85">
+                          {feedbackMessage}
+                        </p>
+                      )}
                   </div>
+                ) : (
+                  <form
+                    onSubmit={handleSubmit}
+                    id="mc-embedded-subscribe-form"
+                    name="mc-embedded-subscribe-form"
+                    className="validate"
+                  >
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                      <div className="mc-field-group flex-1">
+                        <label
+                          htmlFor="mce-FNAME"
+                          className="block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1"
+                        >
+                          First Name
+                        </label>
+                        <input
+                          type="text"
+                          name="FNAME"
+                          className="text w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none"
+                          id="mce-FNAME"
+                          placeholder="First name"
+                          value={fname}
+                          onChange={(e) => setFname(e.target.value)}
+                          disabled={status === "submitting"}
+                        />
+                      </div>
 
-                  <div className="mc-field-group flex-[1.4]">
-                    <label
-                      htmlFor="mce-EMAIL"
-                      className="block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1"
-                    >
-                      Email Address <span className="asterisk text-brand-primary">*</span>
-                    </label>
-                    <input
-                      type="email"
-                      name="EMAIL"
-                      className="required email w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none"
-                      id="mce-EMAIL"
-                      placeholder="Enter your email address"
-                      required
-                      defaultValue=""
-                    />
-                  </div>
+                      <div className="mc-field-group flex-[1.4]">
+                        <label
+                          htmlFor="mce-EMAIL"
+                          className="block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1"
+                        >
+                          Email Address <span className="asterisk text-brand-primary">*</span>
+                        </label>
+                        <input
+                          type="email"
+                          name="EMAIL"
+                          className="required email w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none"
+                          id="mce-EMAIL"
+                          placeholder="Enter your email address"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          disabled={status === "submitting"}
+                        />
+                      </div>
 
-                  <div hidden>
-                    <input type="hidden" name="tags" value="7264559" />
-                  </div>
+                      <div aria-hidden="true" style={{ position: "absolute", left: "-5000px" }}>
+                        <input
+                          type="text"
+                          name="b_98ee814e4746bc18b8377ffdd_240c74cc41"
+                          tabIndex={-1}
+                          value={honeypot}
+                          onChange={(e) => setHoneypot(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </div>
 
-                  <div aria-hidden="true" style={{ position: "absolute", left: "-5000px" }}>
-                    <input
-                      type="text"
-                      name="b_98ee814e4746bc18b8377ffdd_240c74cc41"
-                      tabIndex={-1}
-                      defaultValue=""
-                    />
-                  </div>
+                      <div className="clear">
+                        <button
+                          type="submit"
+                          id="mc-embedded-subscribe"
+                          disabled={status === "submitting"}
+                          className="button w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium whitespace-nowrap bg-brand-primary text-white hover:bg-brand-primary-dark transition-colors duration-200 rounded-sm tracking-wide cursor-pointer border border-brand-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          {status === "submitting" ? "Subscribing..." : "Subscribe"}
+                        </button>
+                      </div>
+                    </div>
 
-                  <div className="clear">
-                    <input
-                      type="submit"
-                      name="subscribe"
-                      id="mc-embedded-subscribe"
-                      className="button w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium whitespace-nowrap bg-brand-primary text-white hover:bg-brand-primary-dark transition-colors duration-200 rounded-sm tracking-wide cursor-pointer border border-brand-primary"
-                      value="Subscribe"
-                    />
-                  </div>
-                </div>
-
-                <div id="mce-responses" className="clear">
-                  <div className="response" id="mce-error-response" style={{ display: "none" }} />
-                  <div className="response" id="mce-success-response" style={{ display: "none" }} />
-                </div>
+                    {status === "error" && feedbackMessage && (
+                      <p
+                        role="alert"
+                        id="mce-error-response"
+                        className="mt-2.5 text-sm text-red-700 font-work"
+                      >
+                        {feedbackMessage}
+                      </p>
+                    )}
+                  </form>
+                )}
               </div>
-            </form>
+            </div>
           </div>
         </div>
       </Container>
