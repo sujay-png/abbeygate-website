@@ -8,13 +8,13 @@ const FEATURED_COLLECTIONS = [
     title: "DIARIES",
     // TODO: replace with Drive image 1yCm1C-n2bkoYUPyPtAYp_cstYqjNucMb once shared
     image: "/images/categories/diaries-collection.webp",
-    href: "/diaries",
+    href: "/collection/diaries",
   },
   {
     title: "NOTEBOOKS",
     // TODO: replace with Drive image 1XuG-Eis3CmFqhHGtreFIrYjRRyo7_7PG once shared
     image: "/images/categories/notebooks-journals.webp",
-    href: "/notebooks",
+    href: "/collection/notebooks",
   },
   {
     title: "INSPIRATION",

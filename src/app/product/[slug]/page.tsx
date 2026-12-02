@@ -1,5 +1,4 @@
 import { Suspense } from 'react';
-import ReactDOM from 'react-dom';
 import { notFound } from 'next/navigation';
 import { Container } from '@/components/ui/Container';
 import { Breadcrumb } from '@/components/content/Breadcrumb';
@@ -11,7 +10,7 @@ import { getAllStoreProducts, getStoreProductBySlug, getStoreProducts, getProduc
 import { getProductPricingFromProduct } from '@/features/products/services/pricing';
 import { getProductHexValues } from '@/features/products/services/product-colors';
 import { getProductBreadcrumbs } from '@/features/products/utils/breadcrumb';
-import { getProductBaseAmount, sanitizeImageUrl } from '@/features/products/utils/product-helpers';
+import { getProductBaseAmount } from '@/features/products/utils/product-helpers';
 import { parseStorePrice, VAT_RATE } from '@/features/products/utils/pricing';
 import type { Metadata } from 'next';
 import { PRODUCT_SEO } from '@/data/product-seo';
@@ -67,12 +66,6 @@ export default async function ProductPage({ params }: PageProps) {
   }
 
   if (!product) notFound();
-
-  // Preload primary product image in the initial HTML head chunk to eliminate LCP discovery delay
-  const primaryImageSrc = product.images?.[0]?.src ? sanitizeImageUrl(product.images[0].src) : null;
-  if (primaryImageSrc) {
-    ReactDOM.preload(primaryImageSrc, { as: 'image', fetchPriority: 'high' });
-  }
 
   // These only depend on the product, so fetch them in parallel rather than back to back.
   const pricingPromise = getProductPricingFromProduct(product);

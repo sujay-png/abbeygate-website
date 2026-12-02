@@ -400,9 +400,13 @@ export const ProductDetailClient = ({
   const [isAdding, setIsAdding] = useState(false);
   const [pendingPropagate, setPendingPropagate] = useState<{ amendKey: string; customization: any; siblingsCount: number } | null>(null);
   const [isPropagating, setIsPropagating] = useState(false);
-  const [imageBounds, setImageBounds] = useState<ProductImageBounds | null>(null);
-  const [isCalculatingBounds, setIsCalculatingBounds] = useState(false);
+  const [boundsResult, setBoundsResult] = useState<{ src: string; bounds: ProductImageBounds | null } | null>(null);
+  const [calculatingSrc, setCalculatingSrc] = useState<string | null>(null);
   const [imageAspectRatio, setImageAspectRatio] = useState<number>(1);
+  const boundsCalculatedSrcRef = useRef<string | null>(null);
+  const mainImageSrc = product.images[0]?.src || product.images[0]?.thumbnail || '';
+  const imageBounds = boundsResult?.src === mainImageSrc ? boundsResult.bounds : null;
+  const isCalculatingBounds = calculatingSrc === mainImageSrc;
 
   const handlePriceChange = useCallback((result: any) => {
     setPriceDetails({
@@ -550,17 +554,25 @@ export const ProductDetailClient = ({
   }, [activeSrc, product.images]);
 
   useEffect(() => {
-    // Only ever calculate bounds for the main product image, since that's the only one we customize
-    const mainImageSrc = product.images[0]?.src || product.images[0]?.thumbnail || '';
-    if (mainImageSrc) {
-      setImageBounds(null);
-      setIsCalculatingBounds(true);
-      getImageBoundingBox(mainImageSrc).then(bounds => {
-        setImageBounds(bounds);
-        setIsCalculatingBounds(false);
-      });
-    }
-  }, [product.images]);
+    // Only calculate bounds for the main product image once customisation is active
+    // so crawlers and non-customising visitors don't trigger /api/proxy-image on mount.
+    if (!mainImageSrc || !isCustomizingStarted || !customizationActive) return;
+    if (boundsCalculatedSrcRef.current === mainImageSrc) return;
+
+    let cancelled = false;
+    boundsCalculatedSrcRef.current = mainImageSrc;
+    Promise.resolve().then(() => {
+      if (!cancelled) setCalculatingSrc(mainImageSrc);
+    });
+    getImageBoundingBox(mainImageSrc).then(bounds => {
+      if (cancelled) return;
+      setBoundsResult({ src: mainImageSrc, bounds });
+      setCalculatingSrc((prev) => (prev === mainImageSrc ? null : prev));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mainImageSrc, isCustomizingStarted, customizationActive]);
 
   // Close preview on escape key
   useEffect(() => {

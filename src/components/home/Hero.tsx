@@ -33,8 +33,8 @@ const SLIDES: HeroSlide[] = [
     isDark: false,
     image: '/images/hero/slide-1.jpg',
     imageAlt: 'Abbeygate Business crafted diaries and notebooks',
-    cta1: { label: 'Shop Diaries', href: '/diaries' },
-    cta2: { label: 'Shop Notebooks', href: '/notebooks' },
+    cta1: { label: 'Shop Diaries', href: '/collection/diaries' },
+    cta2: { label: 'Shop Notebooks', href: '/collection/notebooks' },
   },
   {
     id: 2,
@@ -45,7 +45,7 @@ const SLIDES: HeroSlide[] = [
     isDark: true,
     image: '/images/hero/slide-2.jpeg',
     imageAlt: 'Branded 2027 business diaries and matching notebooks',
-    cta1: { label: 'Shop Diaries', href: '/diaries' },
+    cta1: { label: 'Shop Diaries', href: '/collection/diaries' },
     cta2: { label: 'Get Inspiration', href: '/bespoke/personalisation' },
   },
   {
@@ -124,7 +124,7 @@ export const Hero = () => {
                     alt={slide.imageAlt}
                     fill
                     priority={index === 0}
-                    loading="eager"
+                    loading={index === 0 ? 'eager' : 'lazy'}
                     quality={80}
                     sizes="(max-width: 768px) 100vw, 60vw"
                     className="object-cover object-center"
