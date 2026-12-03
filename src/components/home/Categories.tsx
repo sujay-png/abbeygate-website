@@ -6,14 +6,12 @@ import { ArrowIcon } from "@/components/ui/ArrowIcon";
 const FEATURED_COLLECTIONS = [
   {
     title: "DIARIES",
-    // TODO: replace with Drive image 1yCm1C-n2bkoYUPyPtAYp_cstYqjNucMb once shared
-    image: "/images/categories/diaries-collection.webp",
+    image: "/images/featured-collection/fc-1.jpeg",
     href: "/collection/diaries",
   },
   {
     title: "NOTEBOOKS",
-    // TODO: replace with Drive image 1XuG-Eis3CmFqhHGtreFIrYjRRyo7_7PG once shared
-    image: "/images/categories/notebooks-journals.webp",
+    image: "/images/featured-collection/fc-2.jpeg",
     href: "/collection/notebooks",
   },
   {
