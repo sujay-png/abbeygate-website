@@ -16,7 +16,7 @@ const FEATURED_COLLECTIONS = [
   },
   {
     title: "INSPIRATION",
-    image: "/images/hero/slide-2.jpeg",
+    image: "/images/featured-collection/inspiration.jpeg",
     href: "/bespoke/personalisation",
   },
 ];
