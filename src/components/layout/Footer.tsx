@@ -25,6 +25,7 @@ const FOOTER_LINKS = {
     { label: "Resource Guide", href: "/resource-guide" },
     { label: "Artwork Specification", href: "/bespoke/artwork-specification" },
     { label: "Internal Page Layouts", href: "/internal-page-layouts" },
+    { label: "Find your Diary Size", href: "/corporate-diary-sizes" },
   ],
 };
 

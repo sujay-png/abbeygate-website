@@ -115,6 +115,10 @@ export const seoConfig: Record<string, { title: string; description: string; noi
     title: "Diary Pages, Internal Page Layouts | Abbeygate Business",
     description: "Internal page layout options for Abbeygate Business diaries and notebooks.",
   },
+  "/corporate-diary-sizes": {
+    title: "What size is A4, A5. Diary Sizes | Abbeygate Business",
+    description: "Compare our diary sizes, see what size is A4, A5 & Quarto in cm. Diary sizes illustrated from Pocket Diaries to Desk Diaries. Choose yours now.",
+  },
 };
 
 // 2. Helper to generate metadata for any page
