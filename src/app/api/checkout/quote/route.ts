@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkoutRateLimit } from '@/lib/rate-limit';
 import { createCheckoutQuote } from '@/features/checkout/services/quote';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
     const quote = await createCheckoutQuote(await request.json());
     return NextResponse.json(quote, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to prepare checkout.';
+    const message = sanitizeUserError(error, 'Unable to prepare checkout.');
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

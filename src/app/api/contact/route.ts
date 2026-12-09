@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enquiryRateLimit } from '@/lib/rate-limit'; // We can reuse the same rate limit or create a new one
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
 
     if (!response.ok) {
       console.error('WP API Error (Contact):', data);
-      return NextResponse.json({ error: data.message || 'Failed to submit form to backend.' }, { status: response.status });
+      return NextResponse.json({ error: sanitizeUserError(data.message, 'Failed to submit form. Please try again.') }, { status: response.status });
     }
 
     return NextResponse.json({ success: true, message: data.message });

@@ -210,12 +210,6 @@ export const CartDrawer = () => {
                           </div>
                         )}
 
-                        {shortfallData && (
-                          <div className="mt-2 text-[12px] text-red-600 font-medium bg-red-50 px-2 py-1.5 rounded">
-                            Needs {shortfallData.shortfall} more units for customisation.
-                          </div>
-                        )}
-
                         <div className="flex items-center justify-between mt-3">
                           <div className="flex items-center border border-gray-200 rounded">
                             <button

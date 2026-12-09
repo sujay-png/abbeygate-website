@@ -9,6 +9,7 @@ import type {
 } from '../types/ticket';
 
 import { getHeadlessStoreUrl, getRequiredHeadlessSecret } from '@/features/chat/utils/ticket-auth';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 const getStoreUrl = getHeadlessStoreUrl;
 const getHeadlessSecret = getRequiredHeadlessSecret;
@@ -120,7 +121,7 @@ export async function createCustomerTicket(
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      return { success: false, error: data?.message || 'Failed to submit ticket. Please try again.' };
+      return { success: false, error: sanitizeUserError(data?.message, 'Failed to submit ticket. Please try again.') };
     }
 
     revalidatePath('/account/tickets');
@@ -129,9 +130,9 @@ export async function createCustomerTicket(
       ticket_id: data.ticket_id,
       ticket_number: data.ticket_number,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error creating ticket:', error);
-    return { success: false, error: error?.message || 'An unexpected error occurred.' };
+    return { success: false, error: sanitizeUserError(error, 'An unexpected error occurred.') };
   }
 }
 
@@ -168,15 +169,15 @@ export async function replyCustomerTicket(
 
     const data = await res.json();
     if (!res.ok || !data.success) {
-      return { success: false, error: data?.message || 'Failed to send reply.' };
+      return { success: false, error: sanitizeUserError(data?.message, 'Failed to send reply.') };
     }
 
     revalidatePath(`/account/tickets/${ticketId}`);
     revalidatePath('/account/tickets');
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error sending ticket reply:', error);
-    return { success: false, error: error?.message || 'Failed to send reply.' };
+    return { success: false, error: sanitizeUserError(error, 'Failed to send reply.') };
   }
 }
 
@@ -207,15 +208,15 @@ export async function closeCustomerTicket(
 
     const data = await res.json();
     if (!res.ok || !data.success) {
-      return { success: false, error: data?.message || 'Failed to update ticket.' };
+      return { success: false, error: sanitizeUserError(data?.message, 'Failed to update ticket.') };
     }
 
     revalidatePath(`/account/tickets/${ticketId}`);
     revalidatePath('/account/tickets');
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error closing ticket:', error);
-    return { success: false, error: error?.message || 'Failed to close ticket.' };
+    return { success: false, error: sanitizeUserError(error, 'Failed to close ticket.') };
   }
 }
 
@@ -246,14 +247,14 @@ export async function deleteCustomerTicket(
 
     const data = await res.json();
     if (!res.ok || !data.success) {
-      return { success: false, error: data?.message || 'Failed to delete ticket.' };
+      return { success: false, error: sanitizeUserError(data?.message, 'Failed to delete ticket.') };
     }
 
     revalidatePath('/account/tickets');
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error deleting ticket:', error);
-    return { success: false, error: error?.message || 'Failed to delete ticket.' };
+    return { success: false, error: sanitizeUserError(error, 'Failed to delete ticket.') };
   }
 }
 

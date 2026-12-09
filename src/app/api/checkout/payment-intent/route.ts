@@ -3,6 +3,7 @@ import { getStripeClient } from '@/lib/stripe/client';
 import { getCheckoutSession, updateCheckoutSession } from '@/features/checkout/services/session';
 import { buildStripePrePaymentInfo } from '@/features/checkout/utils/stripe-order-metadata';
 import { checkoutRateLimit } from '@/lib/rate-limit';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ clientSecret: paymentIntent.client_secret });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to create payment intent.';
+    const message = sanitizeUserError(error, 'Unable to create payment intent.');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Eye, EyeOff, Check, UserCheck, Lock } from 'lucide-react';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 type Props = {
   email?: string;
@@ -58,7 +59,7 @@ export function GuestAccountSection({ email, orderId, orderKey, stripeIntentId, 
         router.push('/account');
       }, 1200);
     } catch (err: any) {
-      setError(err.message || 'An error occurred while creating your account.');
+      setError(sanitizeUserError(err, 'An error occurred while creating your account.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -97,7 +98,7 @@ export function GuestAccountSection({ email, orderId, orderKey, stripeIntentId, 
         router.push('/account');
       }, 1200);
     } catch (err: any) {
-      setError(err.message || 'Failed to log in and save order.');
+      setError(sanitizeUserError(err, 'Failed to log in and save order.'));
     } finally {
       setIsSubmitting(false);
     }

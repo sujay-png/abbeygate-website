@@ -87,7 +87,7 @@ describe('CartContext & pricedItems', () => {
     expect(result.current.pricedItems[0].groupQuantity).toBe(25);
 
     expect(result.current.pricedItems[1].unitPrice).toBe(7.48);
-    expect(result.current.pricedItems[1].lineTotal).toBe(7.48 * 10);
+    expect(result.current.pricedItems[1].lineTotal).toBe(74.8);
     expect(result.current.pricedItems[1].groupQuantity).toBe(25);
   });
 
@@ -137,6 +137,41 @@ describe('CartContext & pricedItems', () => {
     // Wait, the fee logic in calculateProductPrice:
     // If not isGifts and customizationEnabled is false, unitPrice = tierPrice - 0.60
     expect(result.current.pricedItems[0].unitPrice).toBe(10 - 0.52);
-    expect(result.current.pricedItems[0].lineTotal).toBe((10 - 0.52) * 10);
+    expect(result.current.pricedItems[0].lineTotal).toBe(94.8);
+  });
+
+  it('charges separate setup fees for ungrouped customised products to match checkout quote', async () => {
+    const { result } = renderHook(() => useCart(), { wrapper: CartProvider });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      result.current.addItem({
+        key: 'diary-1-custom',
+        productId: '101',
+        name: 'Diary',
+        image: 'img.jpg',
+        price: 8,
+        basePrice: 8,
+        quantity: 25,
+        priceTiers: mockTiers,
+        customization: { enabled: true, choice: 'Embossed', position: 'Center', logoPreviewUrl: 'data:same' } as any,
+      });
+      result.current.addItem({
+        key: 'notebook-2-custom',
+        productId: '202',
+        name: 'Notebook',
+        image: 'img2.jpg',
+        price: 8,
+        basePrice: 8,
+        quantity: 25,
+        priceTiers: mockTiers,
+        customization: { enabled: true, choice: 'Embossed', position: 'Center', logoPreviewUrl: 'data:same' } as any,
+      });
+    });
+
+    await waitFor(() => expect(result.current.items).toHaveLength(2));
+
+    expect(result.current.pricedItems[0].setupFee).toBe(48);
+    expect(result.current.pricedItems[1].setupFee).toBe(48);
   });
 });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCheckoutSession, updateCheckoutSession } from '@/features/checkout/services/session';
 import { checkoutRateLimit } from '@/lib/rate-limit';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest) {
     const { sessionId, vatNumber } = await req.json();
 
     if (!sessionId || typeof sessionId !== 'string') {
-      return NextResponse.json({ error: 'Missing sessionId' }, { status: 400 });
+      return NextResponse.json({ error: 'Checkout session is missing. Please refresh and try again.' }, { status: 400 });
     }
 
     const cleanVat = typeof vatNumber === 'string' ? vatNumber.trim().toUpperCase().replace(/\s+/g, '') : '';
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     await updateCheckoutSession(sessionId, { vatNumber: cleanVat || undefined });
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: sanitizeUserError(err, 'Unable to update VAT details.') }, { status: 500 });
   }
 }

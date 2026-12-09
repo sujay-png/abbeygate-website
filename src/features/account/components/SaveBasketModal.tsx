@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { savedBasketItem, savesavedBasket } from '@/features/account/services/saved-baskets';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 type Props = {
   isOpen: boolean;
@@ -64,7 +65,7 @@ export function SaveBasketModal({ isOpen, onClose, items }: Props) {
         onClose();
         router.push('/account/saved-baskets');
       } else {
-        toast.error(res.error || 'Failed to save basket');
+        toast.error(sanitizeUserError(res.error, 'Failed to save basket'));
       }
     } catch {
       toast.error('An unexpected error occurred while saving.');

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export function SavedBasketsClient({ initialLists }: { initialLists: savedBasket[] }) {
   const [lists, setLists] = useState(initialLists);
@@ -13,15 +14,20 @@ export function SavedBasketsClient({ initialLists }: { initialLists: savedBasket
 
   const handleDelete = async (id: string) => {
     setIsDeleting(id);
-    const res = await deletesavedBasket(id);
-    if (res.success) {
-      setLists(prev => prev.filter(list => list.id !== id));
-      toast.success('List deleted successfully');
-    } else {
-      toast.error(res.error || 'Failed to delete');
+    try {
+      const res = await deletesavedBasket(id);
+      if (res.success) {
+        setLists(prev => prev.filter(list => list.id !== id));
+        toast.success('List deleted successfully');
+      } else {
+        toast.error(sanitizeUserError(res.error, 'Failed to delete saved basket.'));
+      }
+    } catch (err: unknown) {
+      toast.error(sanitizeUserError(err, 'Failed to delete saved basket.'));
+    } finally {
+      setIsDeleting(null);
+      setListToDelete(null);
     }
-    setIsDeleting(null);
-    setListToDelete(null);
   };
 
   return (

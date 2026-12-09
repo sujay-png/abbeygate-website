@@ -33,7 +33,6 @@ const NAV_ITEMS: NavItem[] = [
             { id: 'a5-notebooks', label: 'A5 Notebooks', href: '/collection/notebooks/a5-notebook' },
             { id: 'a6-notebooks', label: 'A6 Notebooks', href: '/collection/notebooks/a6-notebooks' },
             { id: 'real-leather-notebooks', label: 'Real Leather Notebooks', href: '/collection/notebooks/real-leather-notebooks' },
-            { id: 'faux-leather-notebooks', label: 'Faux Leather Notebooks', href: '/collection/notebooks/faux-leather-notebooks' },
             { id: 'eco-friendly-notebooks', label: 'Eco Friendly Notebooks', href: '/collection/notebooks/eco-friendly-notebooks' },
             { id: 'all-notebooks', label: 'All Notebooks', href: '/collection/notebooks' },
           ],

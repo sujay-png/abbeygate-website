@@ -6,6 +6,7 @@ import { PageHero } from '@/components/content/PageHero';
 import { Container } from '@/components/ui/Container';
 import { contactData } from '@/data/contact';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export default function ContactPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -36,9 +37,9 @@ export default function ContactPage() {
 
       setSubmitStatus('success');
       formRef.current?.reset();
-    } catch (error: any) {
+    } catch (error: unknown) {
       setSubmitStatus('error');
-      setErrorMessage(error.message || 'Something went wrong. Please try again.');
+      setErrorMessage(sanitizeUserError(error, 'Something went wrong. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }

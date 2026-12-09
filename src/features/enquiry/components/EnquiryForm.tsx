@@ -5,6 +5,7 @@ import { ChevronDown, Loader2, CheckCircle, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import PhoneInput from 'react-phone-number-input';
 import 'react-phone-number-input/style.css';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export function EnquiryForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -80,9 +81,9 @@ export function EnquiryForm() {
 
       setSubmitStatus('success');
       formRef.current?.reset();
-    } catch (error: any) {
+    } catch (error: unknown) {
       setSubmitStatus('error');
-      setErrorMessage(error.message || 'Something went wrong. Please try again.');
+      setErrorMessage(sanitizeUserError(error, 'Something went wrong. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }

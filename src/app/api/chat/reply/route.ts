@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 import { getSession } from '@/features/auth/utils/session';
 import { checkoutRateLimit } from '@/lib/rate-limit';
 import {
@@ -59,16 +60,16 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok || !data.success) {
       return NextResponse.json(
-        { success: false, error: data?.message || 'Failed to send reply.' },
+        { success: false, error: sanitizeUserError(data?.message, 'Failed to send reply.') },
         { status: res.status || 500 }
       );
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Chat reply error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'An unexpected error occurred.' },
+      { success: false, error: sanitizeUserError(error, 'An unexpected error occurred.') },
       { status: 500 }
     );
   }

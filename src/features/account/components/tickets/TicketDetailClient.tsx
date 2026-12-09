@@ -11,6 +11,7 @@ import {
   closeCustomerTicket,
   deleteCustomerTicket,
 } from '../../services/tickets';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 interface TicketDetailClientProps {
   ticket: TicketDetail;
@@ -66,7 +67,7 @@ export function TicketDetailClient({ ticket: initialTicket }: TicketDetailClient
 
         setReplyText('');
       } else {
-        setError(result.error || 'Failed to send reply. Please try again.');
+        setError(sanitizeUserError(result.error, 'Failed to send reply. Please try again.'));
       }
     });
   };
@@ -87,7 +88,7 @@ export function TicketDetailClient({ ticket: initialTicket }: TicketDetailClient
         }));
         setConfirmResolve(false);
       } else {
-        setError(result.error || 'Failed to close ticket.');
+        setError(sanitizeUserError(result.error, 'Failed to close ticket.'));
       }
     });
   };
@@ -103,10 +104,10 @@ export function TicketDetailClient({ ticket: initialTicket }: TicketDetailClient
         router.push('/account/tickets');
         router.refresh();
       } else {
-        setError(result.error || 'Failed to delete ticket.');
+        setError(sanitizeUserError(result.error, 'Failed to delete ticket.'));
       }
-    } catch (err: any) {
-      setError(err?.message || 'Failed to delete ticket.');
+    } catch (err: unknown) {
+      setError(sanitizeUserError(err, 'Failed to delete ticket.'));
     } finally {
       setIsDeleting(false);
     }

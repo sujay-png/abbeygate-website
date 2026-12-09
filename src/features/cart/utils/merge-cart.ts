@@ -5,10 +5,12 @@ function getItemSignature(item: CartItem): string {
     item.productId,
     item.variationId || '',
     item.colourGroupId || '',
+    item.customization?.enabled ? '1' : '0',
     item.customization?.choice || '',
     item.customization?.foilColor || '',
     item.customization?.position || '',
     item.customization?.cornerEdges || '',
+    item.customization?.fileName || '',
   ];
   return parts.join('::');
 }

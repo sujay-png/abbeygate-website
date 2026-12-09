@@ -5,6 +5,7 @@ import { getSession } from '@/features/auth/utils/session';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getRedisClient } from '@/lib/redis';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 const getAddressesCacheKey = (userId: number | string) => `user:${userId}:addresses`;
 
@@ -137,8 +138,8 @@ export async function updateAddress(
     revalidatePath('/account/addresses');
   } catch (error: unknown) {
     console.error(`Failed to update ${type} address:`, error);
-    const err = error as Error;
-    return { success: false, message: err.message || 'An error occurred.', error: err.message };
+    const sanitized = sanitizeUserError(error, 'Unable to update address. Please try again.');
+    return { success: false, message: sanitized, error: sanitized };
   }
 
   redirect('/account/addresses?success=1');

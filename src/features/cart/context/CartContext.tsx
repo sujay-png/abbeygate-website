@@ -267,21 +267,9 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const pricedItems = useMemo<PricedItem[]>(() => {
-    const seenGroups = new Set<string>();
+    const seenCustomGroups = new Set<string>();
 
     return items.map(item => {
-      const getSetupHash = (customization: any) => {
-        if (!customization?.enabled) return item.key;
-        const logoHash = customization.logoPreviewUrl || 'no-logo';
-        const sizeHash = customization.logoScale ?? 1;
-        const positionHash = customization.logoPosition?.label || customization.positionLabel || 'center';
-        return `${logoHash}_${sizeHash}_${positionHash}`;
-      };
-
-      const setupId = getSetupHash(item.customization);
-      const isFirstInSetup = !seenGroups.has(setupId);
-      seenGroups.add(setupId);
-
       const groupQuantity = item.colourGroupId
         ? items.filter(i => (i.colourGroupId ?? i.key) === (item.colourGroupId ?? item.key)).reduce((sum, i) => sum + i.quantity, 0)
         : item.quantity;
@@ -304,22 +292,32 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         }).unitPrice;
       }
 
-      if (isFirstInSetup && customizationEnabled) {
-        setupFee = BRANDING_SETUP_FEE;
+      if (customizationEnabled) {
+        const setupGroupKey = item.colourGroupId ?? item.key;
+        if (!seenCustomGroups.has(setupGroupKey)) {
+          seenCustomGroups.add(setupGroupKey);
+          setupFee = BRANDING_SETUP_FEE;
+        }
       }
-      
+
+      const roundedUnitPrice = Number(unitPrice.toFixed(2));
+      const lineTotal = Number((roundedUnitPrice * item.quantity + setupFee).toFixed(2));
+
       return {
         ...item,
-        unitPrice,
+        unitPrice: roundedUnitPrice,
         setupFee,
-        lineTotal: (unitPrice * item.quantity) + setupFee,
+        lineTotal,
         groupQuantity
       };
     });
   }, [items]);
 
   const itemCount = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
-  const subtotal = useMemo(() => pricedItems.reduce((sum, i) => sum + i.lineTotal, 0), [pricedItems]);
+  const subtotal = useMemo(
+    () => Number(pricedItems.reduce((sum, i) => sum + i.lineTotal, 0).toFixed(2)),
+    [pricedItems],
+  );
 
   const { cost: shippingCost, label: shippingLabel } = useMemo(() => {
     const shippingItems = items.map((item) => ({
@@ -333,11 +331,15 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       } as StoreProduct,
       quantity: item.quantity,
     }));
-    return calculateShipping(shippingItems);
+    const result = calculateShipping(shippingItems);
+    return { ...result, cost: Number(result.cost.toFixed(2)) };
   }, [items]);
 
-  const vatCost = useMemo(() => (subtotal + shippingCost) * VAT_RATE, [subtotal, shippingCost]);
-  const total = subtotal + shippingCost + vatCost;
+  const vatCost = useMemo(
+    () => Number(((subtotal + shippingCost) * VAT_RATE).toFixed(2)),
+    [subtotal, shippingCost],
+  );
+  const total = Number((subtotal + shippingCost + vatCost).toFixed(2));
 
   const value: CartContextValue = {
     items,

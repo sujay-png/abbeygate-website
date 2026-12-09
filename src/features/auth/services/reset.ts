@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { authRateLimit } from '@/lib/rate-limit';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export type ResetPasswordState = {
   success: boolean;
@@ -73,12 +74,12 @@ export async function resetCustomerPassword(
     };
   } catch (error: unknown) {
     console.error('Password reset error:', error);
-    const err = error as Error;
-    
+    const sanitized = sanitizeUserError(error, 'An unexpected error occurred while resetting the password.');
+
     return {
       success: false,
-      message: err.message || 'An unexpected error occurred while resetting the password.',
-      error: err.message,
+      message: sanitized,
+      error: sanitized,
     };
   }
 }
@@ -125,12 +126,12 @@ export async function requestPasswordReset(
     };
   } catch (error: unknown) {
     console.error('Password reset request error:', error);
-    const err = error as Error;
-    
+    const sanitized = sanitizeUserError(error, 'An unexpected error occurred while requesting a password reset.');
+
     return {
       success: false,
-      message: err.message || 'An unexpected error occurred while requesting a password reset.',
-      error: err.message,
+      message: sanitized,
+      error: sanitized,
     };
   }
 }

@@ -3,6 +3,7 @@
 import { woocommerceApi } from '@/lib/woocommerce/client';
 import { headers } from 'next/headers';
 import { authRateLimit } from '@/lib/rate-limit';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export type RegisterState = {
   success: boolean;
@@ -51,7 +52,7 @@ export async function registerCustomer(
     if (err.message.includes('registration-error-email-exists')) {
       errorMessage = 'An account is already registered with your email address. Please log in.';
     } else {
-      errorMessage = err.message;
+      errorMessage = sanitizeUserError(error, 'An unexpected error occurred during registration.');
     }
 
     return {

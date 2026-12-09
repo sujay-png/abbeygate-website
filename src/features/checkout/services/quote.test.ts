@@ -267,4 +267,43 @@ describe('createCheckoutQuote', () => {
     expect(quote.lines[1].unitPrice).toBe(15);
     expect(quote.lines[1].lineTotal).toBe(15 * 15);
   });
+
+  it('keeps normal and customised lines separate for the same product and charges setup fee on the customised line', async () => {
+    vi.mocked(storeFetch).mockResolvedValue({
+      id: 101,
+      name: 'Chelsea Leather Quarto Diary',
+      slug: 'chelsea-quarto',
+      is_purchasable: true,
+      is_in_stock: true,
+      categories: [{ id: 170, name: 'Quarto Diaries', slug: 'quarto-diaries', link: '' }],
+      tags: [{ id: 76, name: 'Chelsea-Quarto', slug: 'chelsea-quarto' }],
+      attributes: [],
+      images: [],
+      prices: { price: '2260', regular_price: '2260', sale_price: '2260', currency_minor_unit: 2 },
+    } as any);
+
+    vi.mocked(getProductPricingFromProduct).mockResolvedValue({
+      productId: 101,
+      basePrice: 18.83,
+      tiers: [
+        { min: 1, max: 24, price: 20 },
+        { min: 25, max: 49, price: 18.83 },
+      ],
+    });
+
+    const quote = await createCheckoutQuote({
+      items: [
+        { productId: '101', quantity: 25 },
+        {
+          productId: '101',
+          quantity: 25,
+          customization: { enabled: true, choice: 'Embossed' },
+        },
+      ],
+    });
+
+    expect(quote.lines[0].lineTotal).toBe(470.75);
+    expect(quote.lines[1].lineTotal).toBe(470.75 + 48);
+    expect(quote.subtotal).toBe(470.75 + 470.75 + 48);
+  });
 });

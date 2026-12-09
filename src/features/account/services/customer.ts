@@ -3,6 +3,7 @@
 import { getSession } from '@/features/auth/utils/session';
 import { revalidatePath } from 'next/cache';
 import { getRedisClient } from '@/lib/redis';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 const getAccountDetailsCacheKey = (userId: number | string) => `user:${userId}:details`;
 
@@ -148,11 +149,11 @@ export async function updateAccountDetails(
     };
   } catch (error: unknown) {
     console.error('Update account details error:', error);
-    const err = error as Error;
+    const sanitized = sanitizeUserError(error, 'An unexpected error occurred while updating details.');
     return {
       success: false,
-      message: err.message || 'An unexpected error occurred while updating details.',
-      error: err.message,
+      message: sanitized,
+      error: sanitized,
     };
   }
 }

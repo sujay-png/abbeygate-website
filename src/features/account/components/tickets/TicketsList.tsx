@@ -6,6 +6,7 @@ import type { TicketListItem, TicketStatus } from '../../types/ticket';
 import { TicketStatusBadge } from './TicketStatusBadge';
 import { DeleteTicketModal } from './DeleteTicketModal';
 import { deleteCustomerTicket } from '../../services/tickets';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 interface TicketsListProps {
   tickets: TicketListItem[];
@@ -33,10 +34,10 @@ export function TicketsList({ tickets: initialTickets }: TicketsListProps) {
         setTickets((prev) => prev.filter((t) => t.id !== ticketToDelete.id));
         setTicketToDelete(null);
       } else {
-        setDeleteError(res.error || 'Failed to delete ticket.');
+        setDeleteError(sanitizeUserError(res.error, 'Failed to delete ticket.'));
       }
-    } catch (err: any) {
-      setDeleteError(err?.message || 'Failed to delete ticket.');
+    } catch (err: unknown) {
+      setDeleteError(sanitizeUserError(err, 'Failed to delete ticket.'));
     } finally {
       setIsDeleting(false);
     }

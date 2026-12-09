@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 type Props = {
   email?: string;
@@ -52,7 +53,7 @@ export function GuestAccountPrompt({ email, orderId, orderKey, stripeIntentId }:
         router.refresh(); // Refresh the page to reflect logged-in state
       }, 3000);
     } catch (err: any) {
-      setError(err.message);
+      setError(sanitizeUserError(err, 'Failed to create account. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }

@@ -189,9 +189,20 @@ export async function createCheckoutQuote(payload: unknown): Promise<CheckoutQuo
     });
 
     let setupFee = 0;
-    const isFirstInGroup = resolveGroupAnchorIndex(index, items, products) === index;
-    if (isFirstInGroup && customizationEnabled) {
-      setupFee = BRANDING_SETUP_FEE;
+    if (customizationEnabled) {
+      const targetAnchor = resolveGroupAnchorIndex(index, items, products);
+      const firstCustomInGroup = items.findIndex((candidate, candidateIndex) => {
+        if (resolveGroupAnchorIndex(candidateIndex, items, products) !== targetAnchor) return false;
+        const candidateGroupQty = verifiedGroupQuantity(candidateIndex, items, products);
+        return (
+          !isGiftsProduct(products[candidateIndex]) &&
+          candidateGroupQty >= CUSTOMIZATION_MIN_QTY &&
+          Boolean(candidate.customization?.enabled)
+        );
+      });
+      if (firstCustomInGroup === index) {
+        setupFee = BRANDING_SETUP_FEE;
+      }
     }
 
     return {

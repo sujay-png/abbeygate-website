@@ -4,6 +4,7 @@ import { createCheckoutSession, getCheckoutSession, updateCheckoutSession } from
 import { checkoutRateLimit } from '@/lib/rate-limit';
 import { getSession } from '@/features/auth/utils/session';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
     const session = await createCheckoutSession(quote, customerId);
     return NextResponse.json({ id: session.id, quote: session.quote }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to start checkout.';
+    const message = sanitizeUserError(error, 'Unable to start checkout.');
     return NextResponse.json({ error: message }, { status: 503 });
   }
 }
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
     if (!session) return NextResponse.json({ error: 'Checkout session expired or was not found.' }, { status: 404 });
     return NextResponse.json({ id: session.id, quote: session.quote, status: session.status }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to load checkout session.';
+    const message = sanitizeUserError(error, 'Unable to load checkout session.');
     return NextResponse.json({ error: message }, { status: 503 });
   }
 }
@@ -97,7 +98,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ id: updated.id, quote: updated.quote }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to attach artwork to checkout session.';
+    const message = sanitizeUserError(error, 'Unable to attach artwork to checkout session.');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

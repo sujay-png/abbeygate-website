@@ -12,6 +12,7 @@ import { Elements, PaymentElement, ExpressCheckoutElement, useStripe, useElement
 import { ImagePreviewModal } from '@/components/ui/ImagePreviewModal';
 import { PolicyModal, type PolicyType } from './PolicyModal';
 import { VAT_RATE } from '@/features/products/utils/pricing';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 const formatPrice = (value: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
 const inputClass = 'h-12 w-full border border-[var(--brand-border)] bg-white px-4 text-sm outline-none transition focus:border-brand-primary focus:ring-1 focus:ring-brand-primary';
@@ -242,7 +243,7 @@ function CheckoutFormContent({
 
     const { error: submitError } = await elements.submit();
     if (submitError) {
-      setPaymentError(submitError.message ?? 'Payment failed');
+      setPaymentError(sanitizeUserError(submitError, 'Payment validation failed. Please check your details.'));
       setIsProcessing(false);
       return;
     }
@@ -258,7 +259,7 @@ function CheckoutFormContent({
       });
 
       if (error) {
-        setPaymentError(error.message ?? 'Payment failed');
+        setPaymentError(sanitizeUserError(error, 'Payment failed. Please check your details and try again.'));
         setIsProcessing(false);
       }
     } catch (err) {
@@ -334,7 +335,7 @@ function CheckoutFormContent({
 
         if (!res.ok) {
           const errorData = await res.json().catch(() => ({}));
-          setPaymentError(errorData.error || 'Failed to place order');
+          setPaymentError(sanitizeUserError(errorData, 'Failed to place order. Please try again.'));
           setIsProcessing(false);
         } else {
           const data = await res.json();
@@ -365,7 +366,7 @@ function CheckoutFormContent({
         await ensureArtworkUploaded(quoteData?.id);
         const { error: submitError } = await elements.submit();
         if (submitError) {
-          setPaymentError(submitError.message ?? 'Payment validation failed');
+          setPaymentError(sanitizeUserError(submitError, 'Payment validation failed. Please check your details.'));
           setIsProcessing(false);
           return;
         }
@@ -397,12 +398,12 @@ function CheckoutFormContent({
         });
 
         if (error) {
-          setPaymentError(error.message ?? 'Payment failed');
+          setPaymentError(sanitizeUserError(error, 'Payment failed. Please check your card details and try again.'));
           setIsProcessing(false);
         }
       } catch (err: any) {
         console.error("Payment confirmation error:", err);
-        setPaymentError(err?.message ?? 'An unexpected error occurred during payment.');
+        setPaymentError(sanitizeUserError(err, 'An unexpected error occurred during payment. Please try again.'));
         setIsProcessing(false);
       }
     } else if (paymentMethod === 'bacs' && quoteData?.id) {
@@ -681,7 +682,16 @@ function CheckoutFormContent({
 
           <div className={`overflow-hidden transition-all duration-500 ${isMobileSummaryOpen ? 'max-h-[2000px] opacity-100 mt-6' : 'max-h-0 opacity-0'} lg:max-h-[none] lg:opacity-100 lg:mt-0`}>
           <div className="space-y-5 border-b border-[var(--brand-border)] pb-6 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar overscroll-contain" data-lenis-prevent>
-            {pricedItems.map((item: PricedItem) => (
+            {pricedItems.map((item: PricedItem, idx: number) => {
+              const quoteLine = quoteData?.quote.lines[idx];
+              const matchesLine =
+                quoteLine &&
+                quoteLine.productId === item.productId &&
+                (quoteLine.variationId || undefined) === (item.variationId || undefined) &&
+                Boolean(quoteLine.customization?.enabled) === Boolean(item.customization?.enabled);
+              const displayedLineTotal = matchesLine ? quoteLine.lineTotal : item.lineTotal;
+
+              return (
               <div key={item.key} className="flex gap-4">
                 <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded">
                   <Image src={item.customization?.fullPreviewUrl || item.image || '/images/logo/abbeygate-business-logo.png'} alt="" fill sizes="64px" className="object-cover mix-blend-multiply" />
@@ -731,10 +741,11 @@ function CheckoutFormContent({
                   )}
                 </div>
                 <strong className="shrink-0 text-sm">
-                  {formatPrice(quoteData?.quote.lines.find((l: any) => l.productId === item.productId && l.variationId === item.variationId)?.unitPrice ? (quoteData.quote.lines.find((l: any) => l.productId === item.productId && l.variationId === item.variationId)!.unitPrice * item.quantity) : item.lineTotal)}
+                  {formatPrice(displayedLineTotal)}
                 </strong>
               </div>
-            ))}
+              );
+            })}
           </div>
           <div className="mt-6">
             {isDiscountVisible || couponInput || displayDiscount > 0 ? (
@@ -1035,12 +1046,12 @@ export function CheckoutClient({ initialDetails, isLoggedIn }: { initialDetails?
         }
       } catch (error) {
         if (controller.signal.aborted) return;
-        const msg = error instanceof Error ? error.message : 'Unknown error';
-        if (msg.includes('Unexpected token') || msg.includes('is not valid JSON') || msg.includes('JSON')) {
-          setQuoteError('Failed to process checkout request due to a server connection issue. Please try again.');
-        } else {
-          setQuoteError(msg);
-        }
+        setQuoteError(
+          sanitizeUserError(
+            error,
+            'Unable to prepare checkout right now. Please try again.'
+          )
+        );
       } finally {
         if (!controller.signal.aborted) {
           setIsQuoteLoading(false);

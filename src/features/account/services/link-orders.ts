@@ -2,6 +2,7 @@
 
 import { getSession } from '@/features/auth/utils/session';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 export type ActionState = {
   success: boolean;
@@ -46,11 +47,11 @@ export async function triggerLinkOrdersEmail(
     };
   } catch (error: unknown) {
     console.error('Error triggering link email:', error);
-    const err = error as Error;
+    const sanitized = sanitizeUserError(error, 'An unexpected error occurred.');
     return {
       success: false,
-      message: err.message || 'An unexpected error occurred.',
-      error: err.message,
+      message: sanitized,
+      error: sanitized,
     };
   }
 }
@@ -81,11 +82,11 @@ export async function processLinkOrdersToken(token: string): Promise<ActionState
     };
   } catch (error: unknown) {
     console.error('Error processing link token:', error);
-    const err = error as Error;
+    const sanitized = sanitizeUserError(error, 'An unexpected error occurred.');
     return {
       success: false,
-      message: err.message || 'An unexpected error occurred.',
-      error: err.message,
+      message: sanitized,
+      error: sanitized,
     };
   }
 }

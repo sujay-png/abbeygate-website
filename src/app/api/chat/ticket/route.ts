@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession } from '@/features/auth/utils/session';
 import { checkoutRateLimit } from '@/lib/rate-limit';
+import { sanitizeUserError } from '@/lib/error-sanitizer';
 import {
   getHeadlessStoreUrl,
   getRequiredHeadlessSecret,
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
     if (!res.ok || !data.success) {
       console.error('Failed to create ticket from chat:', data);
       return NextResponse.json(
-        { success: false, error: data?.message || 'Failed to submit chat message.' },
+        { success: false, error: sanitizeUserError(data?.message, 'Failed to submit chat message.') },
         { status: res.status || 500 }
       );
     }
@@ -106,10 +107,10 @@ export async function POST(req: NextRequest) {
       ticket_token: signTicketToken(data.ticket_id),
       message: 'Message sent successfully.',
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Chat ticket creation error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'An unexpected error occurred.' },
+      { success: false, error: sanitizeUserError(error, 'An unexpected error occurred.') },
       { status: 500 }
     );
   }
@@ -204,10 +205,10 @@ export async function GET(req: NextRequest) {
       success: true,
       ticket: rawTicket,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Chat ticket fetch error:', error);
     return NextResponse.json(
-      { success: false, error: error?.message || 'Failed to fetch ticket.' },
+      { success: false, error: sanitizeUserError(error, 'Failed to fetch ticket.') },
       { status: 500 }
     );
   }
