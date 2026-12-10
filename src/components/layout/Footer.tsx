@@ -107,10 +107,20 @@ const BrochureNewsletterSignup = () => {
                 role="status"
                 className="rounded-sm border border-brand-accent/40 bg-white px-5 py-4 text-brand-primary-dark"
               >
-                <p className="font-josefin text-[16px] font-bold">Thank you!</p>
-                {feedbackMessage && (
-                  <p className="mt-1 font-work text-[14px] text-brand-body/85">{feedbackMessage}</p>
-                )}
+                <p className="font-josefin text-[16px] font-bold">
+                  {wantsNewsletter ? "Thank you for signing up!" : "Thank you!"}
+                </p>
+                {(() => {
+                  // Drop generic thank-you sentences (from Mailchimp or the API) so the heading isn't repeated.
+                  const detail = feedbackMessage
+                    .split(/(?<=[.!])\s+/)
+                    .filter((s) => !/^thank you( for (signing up|subscribing))?[.!]?$/i.test(s.trim()))
+                    .join(" ")
+                    .trim();
+                  return detail ? (
+                    <p className="mt-1 font-work text-[14px] text-brand-body/85">{detail}</p>
+                  ) : null;
+                })()}
               </div>
             ) : (
               <form onSubmit={handleSubmit}>
@@ -146,9 +156,12 @@ const BrochureNewsletterSignup = () => {
                   </div>
                 </div>
 
+                {/* Spam trap (bots fill it, people never see it). Keep the Mailchimp-style name: without it browsers
+                    autofill this field, the API treats the person as a bot and silently drops the request. */}
                 <div aria-hidden="true" style={{ position: "absolute", left: "-5000px" }}>
                   <input
                     type="text"
+                    name="b_98ee814e4746bc18b8377ffdd_240c74cc41"
                     tabIndex={-1}
                     value={honeypot}
                     onChange={(e) => setHoneypot(e.target.value)}
