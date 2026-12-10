@@ -132,56 +132,10 @@ export const ProductDetailClient = ({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isZooming, setIsZooming] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState('center center');
-  const zoomTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setActiveImageIndex(0);
   }, [product.slug]);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
-    if (!previewContainerRef.current) return;
-
-    // Only trigger if entering the inner image element, not the padded container bounds
-    if (imageElementRef.current?.contains(e.target as Node)) {
-      if (!isZooming && !zoomTimeoutRef.current) {
-        zoomTimeoutRef.current = setTimeout(() => {
-          setIsZooming(true);
-        }, 200);
-      }
-    } else {
-      // If moving outside the inner image element but still inside the container, clear the timeout
-      if (zoomTimeoutRef.current && !isZooming) {
-        clearTimeout(zoomTimeoutRef.current);
-        zoomTimeoutRef.current = null;
-      }
-    }
-
-    const { left, top, width, height } = previewContainerRef.current.getBoundingClientRect();
-    const x = ((e.clientX - left) / width) * 100;
-    const y = ((e.clientY - top) / height) * 100;
-    setZoomOrigin(`${x}% ${y}%`);
-  }, [isZooming]);
-
-  const handleMouseEnter = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
-    if (imageElementRef.current?.contains(e.target as Node)) {
-      if (!isZooming && !zoomTimeoutRef.current) {
-        zoomTimeoutRef.current = setTimeout(() => {
-          setIsZooming(true);
-        }, 300);
-      }
-    }
-  }, [isZooming]);
-
-  const handleMouseLeave = useCallback(() => {
-    if (zoomTimeoutRef.current) {
-      clearTimeout(zoomTimeoutRef.current);
-      zoomTimeoutRef.current = null;
-    }
-    setIsZooming(false);
-    setZoomOrigin('center center');
-  }, []);
 
   const [activeTab, setActiveTab] = useState('Description');
   const [isCustomizingStarted, setIsCustomizingStarted] = useState(false);
@@ -192,17 +146,6 @@ export const ProductDetailClient = ({
     const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 2000));
     ric(() => { void loadCustomizer(); });
   }, []);
-
-  useEffect(() => {
-    if (isCustomizingStarted) {
-      if (zoomTimeoutRef.current) {
-        clearTimeout(zoomTimeoutRef.current);
-        zoomTimeoutRef.current = null;
-      }
-      setIsZooming(false);
-      setZoomOrigin('center center');
-    }
-  }, [isCustomizingStarted]);
 
   // If extras are disabled for this product, bypass step 3 (Extras)
   useEffect(() => {
@@ -1172,17 +1115,9 @@ export const ProductDetailClient = ({
                 <div
                   className="absolute inset-0 overflow-hidden"
                   ref={previewContainerRef}
-                  onMouseEnter={!isCustomizingStarted ? handleMouseEnter : undefined}
-                  onMouseLeave={!isCustomizingStarted ? handleMouseLeave : undefined}
-                  onMouseMove={!isCustomizingStarted ? handleMouseMove : undefined}
                 >
-                  <div
-                    className="absolute inset-0 transition-transform duration-300 ease-out"
-                    style={{
-                      transformOrigin: isCustomizingStarted ? 'center center' : zoomOrigin,
-                      transform: !isCustomizingStarted && isZooming ? 'scale(2.2)' : 'scale(1)'
-                    }}
-                  >
+                  {/* Main image stays static; zoom is only available in the enlarged preview (click to open). */}
+                  <div className="absolute inset-0">
                     <AnimatePresence mode="wait">
                       <motion.div
                         key={product.slug}
@@ -1605,6 +1540,16 @@ export const ProductDetailClient = ({
               </div>
             </div>
 
+            {(() => {
+              const selectedTier = tiers.find(t => quantity >= t.min && (t.max === null || quantity <= t.max));
+              if (!selectedTier) return null;
+              return (
+                <div className="text-[13px] font-semibold text-brand-body" aria-live="polite">
+                  Price break selected: {selectedTier.max ? `${selectedTier.min}–${selectedTier.max}` : `${selectedTier.min}+`}
+                </div>
+              );
+            })()}
+
             {priceDetails.statusText ? (
               <p
                 className="text-[14px] font-semibold"
@@ -1740,6 +1685,19 @@ export const ProductDetailClient = ({
               }
               return null;
             })()}
+
+            {isGifts && (
+              <p className="text-[14px] text-brand-body leading-relaxed bg-brand-tint border border-brand-border rounded-lg px-4 py-3">
+                Looking to customise this product? Please{' '}
+                <Link
+                  href="/quote"
+                  className="font-bold text-brand-primary underline underline-offset-2 hover:text-brand-primary-dark transition-colors"
+                >
+                  contact our team
+                </Link>{' '}
+                to discuss your branding and customisation requirements.
+              </p>
+            )}
 
             <button
               type="button"

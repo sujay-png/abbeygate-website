@@ -8,6 +8,7 @@ import type {
   StoreAttributeTerm,
 } from "../types/store-product";
 import { woocommerceApi } from "@/lib/woocommerce/client";
+import { isHiddenCategoryId, isHiddenProduct } from "@/data/hidden-ranges";
 
 export type ProductListOptions = {
   categoryId?: number | string;
@@ -40,7 +41,9 @@ export async function getStoreProducts(
     { params, revalidate: 86400, tags: ["products"] },
   );
 
-  return { products: data, total, totalPages };
+  // Temporarily hidden ranges (e.g. Windsor) stay in WooCommerce but are never listed.
+  const products = (data || []).filter((p) => !isHiddenProduct(p));
+  return { products, total, totalPages };
 }
 
 /** Fetch the full published product catalog across Store API pages (cached per request & ISR). */
@@ -165,7 +168,8 @@ export const getStoreProductBySlug = cache(async (
       tags: ["products", `product-${slug}`],
     });
     if (!products || products.length === 0) return null;
-    return products[0] ?? null;
+    const product = products[0] ?? null;
+    return product && !isHiddenProduct(product) ? product : null;
   } catch (error) {
     console.error(`Error in getStoreProductBySlug("${slug}"):`, error);
     return null;
@@ -355,7 +359,7 @@ export async function getSitemapProducts(): Promise<SitemapProduct[]> {
     page1Url.searchParams.set("per_page", "100");
     page1Url.searchParams.set("page", "1");
     page1Url.searchParams.set("status", "publish");
-    page1Url.searchParams.set("_fields", "id,slug,modified,status");
+    page1Url.searchParams.set("_fields", "id,slug,modified,status,product_cat");
 
     const res1 = await fetch(page1Url.toString(), { next: { revalidate: 3600 } });
     if (!res1.ok) {
@@ -368,6 +372,7 @@ export async function getSitemapProducts(): Promise<SitemapProduct[]> {
       slug: string;
       modified: string;
       status?: string;
+      product_cat?: number[];
     }>;
 
     const allWpProducts = [...page1Products];
@@ -394,7 +399,8 @@ export async function getSitemapProducts(): Promise<SitemapProduct[]> {
 
     const uniqueBySlug = new Map<string, SitemapProduct>();
     for (const p of allWpProducts) {
-      if (p.slug && (!p.status || p.status === "publish")) {
+      const inHiddenRange = Array.isArray(p.product_cat) && p.product_cat.some(isHiddenCategoryId);
+      if (p.slug && (!p.status || p.status === "publish") && !inHiddenRange) {
         uniqueBySlug.set(p.slug, {
           id: p.id,
           slug: p.slug,

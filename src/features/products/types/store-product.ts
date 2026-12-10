@@ -95,6 +95,7 @@ export type ProductFilters = {
   filter_layout?: string[];
   filter_size?: string[];
   filter_product_type?: string[];
+  filter_features?: string[];
 };
 
 export const FILTER_TAXONOMY_MAP = {
@@ -103,7 +104,11 @@ export const FILTER_TAXONOMY_MAP = {
   filter_layout: "pa_layout",
   filter_collection: "pa_collection",
   filter_product_type: "pa_product-type",
+  filter_features: "pa_features",
 } as const;
+
+/** Taxonomies where selecting several terms narrows results (product must have ALL of them) instead of widening them. */
+export const MATCH_ALL_TAXONOMIES: ReadonlySet<string> = new Set(["pa_features"]);
 
 export type FilterParamKey = keyof typeof FILTER_TAXONOMY_MAP;
 

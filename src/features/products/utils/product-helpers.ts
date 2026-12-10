@@ -1,5 +1,5 @@
 import type { StoreProduct, ProductFilters, FilterParamKey } from "../types/store-product";
-import { FILTER_TAXONOMY_MAP } from "../types/store-product";
+import { FILTER_TAXONOMY_MAP, MATCH_ALL_TAXONOMIES } from "../types/store-product";
 import { getParentColourSlug } from "./color-helpers";
 import { detectProductBounds } from "./detect-product-bounds";
 import type { ProductImageBounds } from "./corner-clips";
@@ -91,7 +91,8 @@ export function productMatchesFilters(
       .filter((attr) => attr.taxonomy === taxonomy)
       .flatMap((attr) => attr.terms.map((t) => t.slug));
 
-    const hasMatch = selected.some((s) => {
+    const matchMode = MATCH_ALL_TAXONOMIES.has(taxonomy) ? "every" : "some";
+    const hasMatch = selected[matchMode]((s) => {
       let normSelected = taxonomy === 'pa_collection' ? s.toLowerCase().replace(/-collection$/, '') : s.toLowerCase();
       if (taxonomy === 'pa_colour') {
         normSelected = getParentColourSlug(normSelected);
@@ -141,7 +142,8 @@ export function countProductsForTerm(
       FilterParamKey,
       string,
     ][]) {
-      if (param === currentFilterKey) continue;
+      // Match-all taxonomies (Features) keep their other selections applied, so counts show how far each extra feature narrows the list.
+      if (param === currentFilterKey && !MATCH_ALL_TAXONOMIES.has(tax)) continue;
       const selected = filters[param];
       if (!selected?.length) continue;
 
@@ -149,7 +151,8 @@ export function countProductsForTerm(
         .filter((attr) => attr.taxonomy === tax)
         .flatMap((attr) => attr.terms.map((t) => t.slug));
 
-      const hasMatch = selected.some((s) => {
+      const matchMode = MATCH_ALL_TAXONOMIES.has(tax) ? "every" : "some";
+      const hasMatch = selected[matchMode]((s) => {
         let normSelected = tax === 'pa_collection' ? s.toLowerCase().replace(/-collection$/, '') : s.toLowerCase();
         if (tax === 'pa_colour') {
           normSelected = getParentColourSlug(normSelected);

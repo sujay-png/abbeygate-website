@@ -1,5 +1,7 @@
 /** Maps Next.js shop routes to WooCommerce category IDs. */
 
+import { isHiddenPath } from "./hidden-ranges";
+
 export type FilterConfig = {
   disableCollection?: boolean;
   disableLayout?: boolean;
@@ -22,7 +24,7 @@ export type CategoryRoute = {
   };
 };
 
-export const CATEGORY_ROUTES: CategoryRoute[] = [
+const ALL_CATEGORY_ROUTES: CategoryRoute[] = [
   {
     "path": "/collection/diaries",
     "categoryId": 18,
@@ -639,6 +641,9 @@ export const CATEGORY_ROUTES: CategoryRoute[] = [
     "description": "Discover the full Abbeygate collection, featuring our complete range of premium diaries, notebooks, and travel accessories. From the eco-conscious materials of our Conscious Collection to the timeless elegance of the Dorchester and Chelsea ranges, our entire selection is crafted with meticulous attention to detail. Explore our comprehensive range to find the perfect companion for your personal and professional needs."
   }
 ];
+
+/** Live routes: temporarily hidden ranges (see hidden-ranges.ts) are left out, so their pages 404 and drop from the sitemap. */
+export const CATEGORY_ROUTES: CategoryRoute[] = ALL_CATEGORY_ROUTES.filter((route) => !isHiddenPath(route.path));
 
 export function getCategoryRoute(path: string): CategoryRoute | undefined {
   const normalized = path.replace(/\/$/, "") || "/";

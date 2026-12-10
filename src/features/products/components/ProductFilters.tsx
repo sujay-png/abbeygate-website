@@ -28,7 +28,11 @@ const FILTER_LABELS: Record<FilterParamKey, string> = {
   filter_layout: 'Layout',
   filter_collection: 'Collection',
   filter_product_type: 'Product Type',
+  filter_features: 'Features',
 };
+
+const emptyFilters = (): Record<FilterParamKey, string[]> =>
+  Object.fromEntries(Object.keys(FILTER_TAXONOMY_MAP).map((k) => [k, []])) as unknown as Record<FilterParamKey, string[]>;
 
 const SORT_OPTIONS: { label: string; value: SortOption }[] = [
   { label: 'Bestselling', value: 'bestselling' },
@@ -91,13 +95,7 @@ const ProductFiltersInner = ({
   const currentSort = (searchParams.get('sort') as SortOption) || 'bestselling';
 
   const selectedFilters = useMemo(() => {
-    const filters: Record<FilterParamKey, string[]> = {
-      filter_collection: [],
-      filter_colour: [],
-      filter_layout: [],
-      filter_size: [],
-      filter_product_type: [],
-    };
+    const filters = emptyFilters();
 
     for (const key of Object.keys(FILTER_TAXONOMY_MAP) as FilterParamKey[]) {
       const value = searchParams.get(key);
@@ -193,13 +191,7 @@ const ProductFiltersInner = ({
   };
 
   const clearAll = () => {
-    applyFilters({
-      filter_collection: [],
-      filter_colour: [],
-      filter_layout: [],
-      filter_size: [],
-      filter_product_type: [],
-    });
+    applyFilters(emptyFilters());
   };
 
   const handleSortChange = (sort: SortOption) => {
@@ -389,6 +381,8 @@ const ProductFiltersInner = ({
             const rawTerms = attr ? (attributeTerms[attr.id] ?? []) : [];
             const terms = getFilteredTerms(key, rawTerms);
             const taxonomy = FILTER_TAXONOMY_MAP[key];
+            // Features only appears once products carry the attribute in WooCommerce.
+            if (key === 'filter_features' && terms.length === 0) return null;
 
             return (
               <div
@@ -513,6 +507,7 @@ const ProductFiltersInner = ({
                   const rawTerms = attr ? (attributeTerms[attr.id] ?? []) : [];
                   const terms = getFilteredTerms(key, rawTerms);
                   const taxonomy = FILTER_TAXONOMY_MAP[key];
+                  if (key === 'filter_features' && terms.length === 0) return null;
 
                   return (
                     <div key={key} className="flex flex-col gap-3">

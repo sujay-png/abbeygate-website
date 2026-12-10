@@ -29,85 +29,12 @@ const FOOTER_LINKS = {
   ],
 };
 
-const TRADE_BROCHURE_URL = "https://simplebooklet.com/abbeygatetradebrochure2027#page=1";
-
-const TradeBrochure = () => {
-  return (
-    <section className="bg-brand-tint border-t border-brand-border border-b border-brand-soft pt-8 pb-8 overflow-hidden">
-      <Container>
-        <div className="flex flex-col md:flex-row items-center md:items-start justify-center gap-10 md:gap-16 lg:gap-20">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-16 xl:gap-24">
-            <div className="flex-1 max-w-[720px]">
-              <h3 className="text-brand-primary-dark text-[30px] font-bold mb-2 font-josefin">
-                View our trade brochure
-              </h3>
-
-              <p className="text-brand-body text-[15px] leading-8 mb-8 lg:whitespace-nowrap">
-                Click the link below to view or download a PDF of our complete diary and
-                notebook range.
-              </p>
-
-              <a
-                href={TRADE_BROCHURE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block w-full sm:w-fit text-center bg-brand-tint border border-brand-accent text-brand-body text-[14px] sm:text-[15px] font-josefin font-medium px-6 sm:px-10 py-4 rounded-md hover:bg-brand-soft shadow-[0_10px_24px_rgba(0,0,0,0.22)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.12)] transition-all duration-500 ease-out"
-              >
-                Abbeygate Manufacturing Trade Brochure
-              </a>
-            </div>
-
-            {/* Right Brochure */}
-            <div className="flex justify-center md:justify-end flex-shrink-0">
-              <motion.div
-                initial={{
-                  opacity: 0,
-                  y: 120,
-                  scale: 0.97,
-                }}
-                whileInView={{
-                  opacity: 1,
-                  y: 0,
-                  scale: 1,
-                }}
-                viewport={{
-                  once: true,
-                  amount: 0.45,
-                }}
-                transition={{
-                  duration: 1.5,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                className="w-[220px] md:w-[240px] md:ml-12 lg:ml-20 xl:ml-28"
-              >
-                <a
-                  href={TRADE_BROCHURE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="View Abbeygate 2027 Collection Trade Brochure"
-                  className="block"
-                >
-                  <Image
-                    src="/images/resources/trade-brochure-2027.jpg"
-                    alt="Abbeygate 2027 Collection Trade Brochure"
-                    width={400}
-                    height={565}
-                    sizes="(max-width:768px) 220px, 240px"
-                    className="w-full h-auto object-contain shadow-[0_18px_45px_rgba(0,0,0,0.18)] transition-shadow duration-500 ease-out hover:shadow-[0_24px_60px_rgba(0,0,0,0.28)]"
-                  />
-                </a>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </Container>
-    </section>
-  );
-};
-
-const NewsletterSignup = () => {
+const BrochureNewsletterSignup = () => {
   const [fname, setFname] = useState("");
   const [email, setEmail] = useState("");
+  // Separate consent options; neither is pre-ticked.
+  const [wantsNewsletter, setWantsNewsletter] = useState(false);
+  const [wantsBrochure, setWantsBrochure] = useState(false);
   const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [feedbackMessage, setFeedbackMessage] = useState("");
@@ -116,6 +43,12 @@ const NewsletterSignup = () => {
     e.preventDefault();
     if (status === "submitting") return;
 
+    if (!wantsNewsletter && !wantsBrochure) {
+      setStatus("error");
+      setFeedbackMessage("Please tick the newsletter, the brochure, or both.");
+      return;
+    }
+
     setStatus("submitting");
     setFeedbackMessage("");
 
@@ -123,20 +56,26 @@ const NewsletterSignup = () => {
       const res = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, fname, honeypot }),
+        body: JSON.stringify({
+          email,
+          fname,
+          honeypot,
+          newsletter: wantsNewsletter,
+          brochure: wantsBrochure,
+        }),
       });
 
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
         setStatus("error");
         setFeedbackMessage(
-          data?.error || "Could not subscribe. Please check your email and try again."
+          data?.error || "Could not complete your request. Please check your email and try again."
         );
         return;
       }
 
       setStatus("success");
-      setFeedbackMessage(data.message || "Thank you for signing up!");
+      setFeedbackMessage(data.message || "");
       setFname("");
       setEmail("");
     } catch {
@@ -145,121 +84,142 @@ const NewsletterSignup = () => {
     }
   };
 
+  const inputClass =
+    "w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none";
+  const labelClass =
+    "block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1";
+
   return (
-    <section className="bg-brand-cream border-b border-brand-border py-10 md:py-12">
+    <section className="bg-brand-tint border-t border-brand-border border-b border-brand-soft py-10 md:py-12 overflow-hidden">
       <Container>
-        <div id="mc_embed_shell">
-          <div id="mc_embed_signup">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 lg:gap-10">
-              <div className="max-w-md">
-                <h2 className="font-josefin text-[22px] sm:text-[26px] font-bold text-brand-primary-dark leading-tight mb-1.5">
-                  Sign up to our newsletter
-                </h2>
-                <p className="font-work text-[14px] sm:text-[15px] text-brand-body/80">
-                  Be the first to hear about new collections, offers and news from Abbeygate.
-                </p>
-              </div>
+        <div className="flex flex-col md:flex-row items-center justify-between gap-10 md:gap-16 xl:gap-24">
+          <div className="flex-1 w-full max-w-[720px]">
+            <h3 className="text-brand-primary-dark text-[30px] font-bold mb-2 font-josefin">
+              Want to see our brochure?
+            </h3>
+            <p className="text-brand-body text-[15px] leading-7 mb-6">
+              Sign up to our newsletter and tick the box to request a PDF copy of our brochure,
+              which will be sent to you by email.
+            </p>
 
-              <div id="mc_embed_signup_scroll" className="flex-1 max-w-2xl">
-                {status === "success" ? (
-                  <div
-                    role="status"
-                    className="rounded-sm border border-brand-accent/40 bg-brand-tint px-5 py-4 text-brand-primary-dark"
-                  >
-                    <p className="font-josefin text-[16px] font-bold">
-                      Thank you for signing up!
-                    </p>
-                    {feedbackMessage &&
-                      feedbackMessage.toLowerCase() !== "thank you for signing up!" &&
-                      feedbackMessage.toLowerCase() !== "thank you for subscribing!" && (
-                        <p className="mt-1 font-work text-[14px] text-brand-body/85">
-                          {feedbackMessage}
-                        </p>
-                      )}
-                  </div>
-                ) : (
-                  <form
-                    onSubmit={handleSubmit}
-                    id="mc-embedded-subscribe-form"
-                    name="mc-embedded-subscribe-form"
-                    className="validate"
-                  >
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
-                      <div className="mc-field-group flex-1">
-                        <label
-                          htmlFor="mce-FNAME"
-                          className="block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1"
-                        >
-                          First Name
-                        </label>
-                        <input
-                          type="text"
-                          name="FNAME"
-                          className="text w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none"
-                          id="mce-FNAME"
-                          placeholder="First name"
-                          value={fname}
-                          onChange={(e) => setFname(e.target.value)}
-                          disabled={status === "submitting"}
-                        />
-                      </div>
-
-                      <div className="mc-field-group flex-[1.4]">
-                        <label
-                          htmlFor="mce-EMAIL"
-                          className="block text-xs font-semibold uppercase tracking-wider text-brand-primary-dark mb-1"
-                        >
-                          Email Address <span className="asterisk text-brand-primary">*</span>
-                        </label>
-                        <input
-                          type="email"
-                          name="EMAIL"
-                          className="required email w-full rounded-sm border border-brand-border bg-white px-3.5 py-2.5 text-sm text-brand-body placeholder:text-brand-grey focus:border-brand-primary focus:outline-none"
-                          id="mce-EMAIL"
-                          placeholder="Enter your email address"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          disabled={status === "submitting"}
-                        />
-                      </div>
-
-                      <div aria-hidden="true" style={{ position: "absolute", left: "-5000px" }}>
-                        <input
-                          type="text"
-                          name="b_98ee814e4746bc18b8377ffdd_240c74cc41"
-                          tabIndex={-1}
-                          value={honeypot}
-                          onChange={(e) => setHoneypot(e.target.value)}
-                          autoComplete="off"
-                        />
-                      </div>
-
-                      <div className="clear">
-                        <button
-                          type="submit"
-                          id="mc-embedded-subscribe"
-                          disabled={status === "submitting"}
-                          className="button w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 text-sm font-medium whitespace-nowrap bg-brand-primary text-white hover:bg-brand-primary-dark transition-colors duration-200 rounded-sm tracking-wide cursor-pointer border border-brand-primary disabled:opacity-60 disabled:cursor-not-allowed"
-                        >
-                          {status === "submitting" ? "Subscribing..." : "Subscribe"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {status === "error" && feedbackMessage && (
-                      <p
-                        role="alert"
-                        id="mce-error-response"
-                        className="mt-2.5 text-sm text-red-700 font-work"
-                      >
-                        {feedbackMessage}
-                      </p>
-                    )}
-                  </form>
+            {status === "success" ? (
+              <div
+                role="status"
+                className="rounded-sm border border-brand-accent/40 bg-white px-5 py-4 text-brand-primary-dark"
+              >
+                <p className="font-josefin text-[16px] font-bold">Thank you!</p>
+                {feedbackMessage && (
+                  <p className="mt-1 font-work text-[14px] text-brand-body/85">{feedbackMessage}</p>
                 )}
               </div>
-            </div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+                  <div className="flex-1">
+                    <label htmlFor="signup-fname" className={labelClass}>First Name</label>
+                    <input
+                      type="text"
+                      id="signup-fname"
+                      autoComplete="given-name"
+                      className={inputClass}
+                      placeholder="First name"
+                      value={fname}
+                      onChange={(e) => setFname(e.target.value)}
+                      disabled={status === "submitting"}
+                    />
+                  </div>
+                  <div className="flex-[1.4]">
+                    <label htmlFor="signup-email" className={labelClass}>
+                      Email Address <span className="text-brand-primary">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      id="signup-email"
+                      autoComplete="email"
+                      className={inputClass}
+                      placeholder="Enter your email address"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      disabled={status === "submitting"}
+                    />
+                  </div>
+                </div>
+
+                <div aria-hidden="true" style={{ position: "absolute", left: "-5000px" }}>
+                  <input
+                    type="text"
+                    tabIndex={-1}
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+
+                {/* Separate consent options: newsletter-only signups never receive the brochure, and vice versa. */}
+                <fieldset className="mt-4 flex flex-col gap-2.5">
+                  <legend className="sr-only">What would you like to receive?</legend>
+                  <label className="flex items-start gap-3 cursor-pointer text-[14px] text-brand-body">
+                    <input
+                      type="checkbox"
+                      checked={wantsNewsletter}
+                      onChange={(e) => setWantsNewsletter(e.target.checked)}
+                      disabled={status === "submitting"}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-primary-dark"
+                    />
+                    <span>Sign me up to the Abbeygate newsletter for new collections, offers and news.</span>
+                  </label>
+                  <label className="flex items-start gap-3 cursor-pointer text-[14px] text-brand-body">
+                    <input
+                      type="checkbox"
+                      checked={wantsBrochure}
+                      onChange={(e) => setWantsBrochure(e.target.checked)}
+                      disabled={status === "submitting"}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-primary-dark"
+                    />
+                    <span>Please email me a PDF copy of the brochure.</span>
+                  </label>
+                  <p className="text-[12px] text-brand-grey">
+                    You can unsubscribe from the newsletter at any time. See our{" "}
+                    <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
+                  </p>
+                </fieldset>
+
+                <button
+                  type="submit"
+                  disabled={status === "submitting"}
+                  className="mt-5 w-full sm:w-auto inline-flex items-center justify-center px-8 py-3 text-sm font-medium bg-brand-primary text-white hover:bg-brand-primary-dark transition-colors duration-200 rounded-sm tracking-wide border border-brand-primary disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {status === "submitting" ? "Sending..." : "Submit"}
+                </button>
+
+                {status === "error" && feedbackMessage && (
+                  <p role="alert" className="mt-2.5 text-sm text-red-700 font-work">
+                    {feedbackMessage}
+                  </p>
+                )}
+              </form>
+            )}
+          </div>
+
+          {/* Brochure cover: no longer links to the PDF; the brochure is sent by email on request. */}
+          <div className="flex justify-center md:justify-end flex-shrink-0">
+            <motion.div
+              initial={{ opacity: 0, y: 120, scale: 0.97 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.45 }}
+              transition={{ duration: 1.5, ease: [0.22, 1, 0.36, 1] }}
+              className="w-[220px] md:w-[240px]"
+            >
+              <Image
+                src="/images/resources/trade-brochure-2027.jpg"
+                alt="Abbeygate 2027 Collection Trade Brochure"
+                width={400}
+                height={565}
+                sizes="(max-width:768px) 220px, 240px"
+                className="w-full h-auto object-contain shadow-[0_18px_45px_rgba(0,0,0,0.18)]"
+              />
+            </motion.div>
           </div>
         </div>
       </Container>
@@ -270,8 +230,7 @@ const NewsletterSignup = () => {
 export const Footer = () => {
   return (
     <>
-      <TradeBrochure />
-      <NewsletterSignup />
+      <BrochureNewsletterSignup />
       <footer className="bg-brand-cream pt-16 pb-8 overflow-x-hidden">
         <Container>
           {/* Top Grid Section */}

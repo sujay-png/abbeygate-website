@@ -4,7 +4,7 @@ import type { StoreProduct, StoreAttribute, StoreAttributeTerm, StoreProductAttr
 import { RELATED_COLOUR_MAP } from '../utils/search-helpers';
 import { getParentColour } from '../utils/color-helpers';
 
-const FILTER_TAXONOMIES = ['pa_collection', 'pa_colour', 'pa_layout', 'pa_size'];
+const FILTER_TAXONOMIES = ['pa_collection', 'pa_colour', 'pa_layout', 'pa_size', 'pa_features'];
 
 /**
  * Start fetching filter attributes + terms. Results are cached per request, so calling this
@@ -620,6 +620,26 @@ export async function getFilterDataForProducts(rawProducts: StoreProduct[]) {
       count: sortedColourTerms.length,
     });
     attributeTerms[1] = sortedColourTerms;
+  }
+
+  // 4b. Features (WooCommerce "Features" attribute): only offer terms that products on this page actually carry.
+  const allFeatureTermsMap = new Map<string, StoreAttributeTerm>();
+  allProducts.forEach((product) => {
+    const fAttr = product.attributes.find((a) => a.taxonomy === 'pa_features');
+    fAttr?.terms.forEach((term) => {
+      if (!allFeatureTermsMap.has(term.slug)) {
+        allFeatureTermsMap.set(term.slug, { id: term.id, name: term.name, slug: term.slug, count: 0 });
+      }
+    });
+  });
+  const sortedFeatureTerms = Array.from(allFeatureTermsMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  const featuresAttr = filterAttributes.find((a) => a.taxonomy === 'pa_features');
+  if (featuresAttr) {
+    featuresAttr.count = sortedFeatureTerms.length;
+    attributeTerms[featuresAttr.id] = sortedFeatureTerms;
+  } else if (sortedFeatureTerms.length > 0) {
+    filterAttributes.push({ id: 999998, name: 'Features', taxonomy: 'pa_features', count: sortedFeatureTerms.length });
+    attributeTerms[999998] = sortedFeatureTerms;
   }
 
   // 5. Extract unique Product Type terms from the injected fake attributes

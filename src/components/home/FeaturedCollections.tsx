@@ -1,6 +1,7 @@
 import { Container } from "../ui/Container";
 import { Button } from "../ui/Button";
 import { ArrowIcon } from "../ui/ArrowIcon";
+import { isHiddenPath } from "@/data/hidden-ranges";
 
 // Customer reviews / testimonials commented out until genuine reviews are provided
 /*
@@ -89,7 +90,7 @@ export const FeaturedCollections = () => {
             { name: 'Richmond Collection',   href: '/collection/richmond' },
             { name: 'Windsor Collection',    href: '/collection/windsor' },
             { name: 'Conscious Collection',  href: '/collection/conscious' },
-          ].map((col) => (
+          ].filter((col) => !isHiddenPath(col.href)).map((col) => (
             <div key={col.href} className="border-b border-r border-gray-200 p-7 flex flex-col gap-4">
               <p className="text-[11px] font-bold uppercase tracking-widest text-brand-primary-dark font-sans">
                 Featured Collection

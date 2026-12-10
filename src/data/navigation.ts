@@ -1,4 +1,5 @@
 import { NavItem } from '@/types/navigation';
+import { isHiddenPath } from './hidden-ranges';
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -106,7 +107,7 @@ const NAV_ITEMS: NavItem[] = [
             { id: 'windsor', label: 'Windsor', href: '/collection/windsor' },
             { id: 'conscious', label: 'Conscious', href: '/collection/conscious' },
             { id: 'all-collections', label: 'All Collections', href: '/collection/all' },
-          ],
+          ].filter((link) => !isHiddenPath(link.href)),
         },
       ],
     },
