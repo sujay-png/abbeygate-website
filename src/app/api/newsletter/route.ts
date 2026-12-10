@@ -48,11 +48,20 @@ async function subscribeToNewsletter(email: string, fname: string): Promise<Subs
   const parsed = JSON.parse(jsonMatch[1]) as { result?: string; msg?: string };
   const rawMsg = parsed.msg || '';
 
-  if (parsed.result === 'success') {
-    return { ok: true, alreadySubscribed: false, message: cleanMailchimpMessage(rawMsg) || 'Thank you for signing up!' };
+  // Use our own short wording rather than Mailchimp's (which repeats "Thank you" next to our heading).
+  const lowerMsg = rawMsg.toLowerCase();
+  if (lowerMsg.includes('already subscribed')) {
+    // Mailchimp reports this as either success ("profile has been updated") or error, depending on the form.
+    return { ok: true, alreadySubscribed: true, message: "You're already on our mailing list." };
   }
-  if (rawMsg.toLowerCase().includes('already subscribed')) {
-    return { ok: true, alreadySubscribed: true, message: 'You are already subscribed to our newsletter.' };
+  if (parsed.result === 'success') {
+    // Double opt-in audiences need the person to click a confirmation link, so say so.
+    const needsConfirm = lowerMsg.includes('confirm');
+    return {
+      ok: true,
+      alreadySubscribed: false,
+      message: needsConfirm ? 'Please check your inbox to confirm your subscription.' : '',
+    };
   }
   return {
     ok: false,
@@ -151,7 +160,8 @@ export async function POST(req: NextRequest) {
       success: true,
       alreadySubscribed: newsletter?.ok ? newsletter.alreadySubscribed : false,
       brochureSent,
-      message: parts.join(' '),
+      newlySubscribed: Boolean(newsletter?.ok && !newsletter.alreadySubscribed),
+      message: parts.filter(Boolean).join(' '),
     });
   } catch (error) {
     console.error('[Newsletter] Signup error:', error);

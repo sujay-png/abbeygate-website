@@ -38,6 +38,7 @@ const BrochureNewsletterSignup = () => {
   const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [newlySubscribed, setNewlySubscribed] = useState(false);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -75,6 +76,7 @@ const BrochureNewsletterSignup = () => {
       }
 
       setStatus("success");
+      setNewlySubscribed(data.newlySubscribed === true);
       setFeedbackMessage(data.message || "");
       setFname("");
       setEmail("");
@@ -108,19 +110,12 @@ const BrochureNewsletterSignup = () => {
                 className="rounded-sm border border-brand-accent/40 bg-white px-5 py-4 text-brand-primary-dark"
               >
                 <p className="font-josefin text-[16px] font-bold">
-                  {wantsNewsletter ? "Thank you for signing up!" : "Thank you!"}
+                  {newlySubscribed ? "Thank you for signing up!" : "Thank you!"}
                 </p>
-                {(() => {
-                  // Drop generic thank-you sentences (from Mailchimp or the API) so the heading isn't repeated.
-                  const detail = feedbackMessage
-                    .split(/(?<=[.!])\s+/)
-                    .filter((s) => !/^thank you( for (signing up|subscribing))?[.!]?$/i.test(s.trim()))
-                    .join(" ")
-                    .trim();
-                  return detail ? (
-                    <p className="mt-1 font-work text-[14px] text-brand-body/85">{detail}</p>
-                  ) : null;
-                })()}
+                {/* The API sends short detail lines only (no "Thank you"), so the heading is never repeated. */}
+                {feedbackMessage && feedbackMessage.trim().toLowerCase() !== "thank you!" && (
+                  <p className="mt-1 font-work text-[14px] text-brand-body/85">{feedbackMessage}</p>
+                )}
               </div>
             ) : (
               <form onSubmit={handleSubmit}>
