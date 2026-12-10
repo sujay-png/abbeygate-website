@@ -178,7 +178,7 @@ const BrochureNewsletterSignup = () => {
                       checked={wantsNewsletter}
                       onChange={(e) => setWantsNewsletter(e.target.checked)}
                       disabled={status === "submitting"}
-                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-primary-dark"
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-brand-primary cursor-pointer"
                     />
                     <span>Sign me up to the Abbeygate newsletter for new collections, offers and news.</span>
                   </label>
@@ -188,7 +188,7 @@ const BrochureNewsletterSignup = () => {
                       checked={wantsBrochure}
                       onChange={(e) => setWantsBrochure(e.target.checked)}
                       disabled={status === "submitting"}
-                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-primary-dark"
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-brand-primary cursor-pointer"
                     />
                     <span>Please email me a PDF copy of the brochure.</span>
                   </label>
