@@ -174,6 +174,17 @@ export async function createWooCommerceOrder(
   return order;
 }
 
+/**
+ * Finds an order already created for a Stripe payment. WooCommerce can finish creating an order after
+ * our request has timed out, so a webhook retry must check before creating another one.
+ */
+async function findOrderByStripeIntent(intentId: string) {
+  const orders = await woocommerceApi.request<
+    Array<{ id: number; order_key: string; meta_data?: Array<{ key: string; value: unknown }> }>
+  >('orders?per_page=50&orderby=date&order=desc', { revalidate: false });
+  return orders.find((o) => o.meta_data?.some((m) => m.key === '_stripe_intent_id' && m.value === intentId));
+}
+
 export type SessionOrderAddress = {
   name?: string;
   email?: string;
@@ -252,6 +263,19 @@ export async function createOrderFromSession(
         orderId: session.orderId,
         orderKey: session.orderKey,
       };
+    }
+
+    const stripeIntentId = extraMeta.find((m) => m.key === '_stripe_intent_id')?.value;
+    if (stripeIntentId) {
+      const existingOrder = await findOrderByStripeIntent(stripeIntentId);
+      if (existingOrder) {
+        await updateCheckoutSession(sessionId, {
+          status: 'completed',
+          orderId: existingOrder.id,
+          orderKey: existingOrder.order_key,
+        }).catch((err) => console.error('Failed to update session with order details:', err));
+        return { status: 'already_exists', orderId: existingOrder.id, orderKey: existingOrder.order_key };
+      }
     }
 
     if (paymentMethod === 'free' && session.quote.total > 0) {

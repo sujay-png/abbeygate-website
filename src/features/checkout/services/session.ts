@@ -2,7 +2,9 @@ import { randomUUID } from 'crypto';
 import { getRedisClient } from '@/lib/redis';
 import type { CheckoutQuote } from '@/features/checkout/types/quote';
 
-const SESSION_TTL_SECONDS = 10 * 60;
+// The session holds the only copy of what was bought until the order exists. A customer can pay long
+// after opening checkout, and Stripe retries a failed webhook for up to 3 days, so it must outlive both.
+const SESSION_TTL_SECONDS = 4 * 24 * 60 * 60;
 const SESSION_PREFIX = 'checkout:session:';
 const ORDER_LOCK_PREFIX = 'checkout:order-lock:';
 const ORDER_LOCK_TTL_SECONDS = 60;

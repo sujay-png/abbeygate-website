@@ -1,10 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
 import { getStripeClient } from '@/lib/stripe/client';
 import { createOrderFromSession } from '@/features/checkout/services/order';
 import { buildStripeOrderInfo } from '@/features/checkout/utils/stripe-order-metadata';
 import Stripe from 'stripe';
 
 export const dynamic = 'force-dynamic';
+// WooCommerce can take up to 45s to create an order.
+export const maxDuration = 60;
+
+/**
+ * A customer has paid but has no order. Alert us, and answer Stripe with an error so it retries and
+ * shows the delivery as failed, instead of the payment going unnoticed.
+ */
+async function reportPaidWithoutOrder(reason: string, paymentIntent: Stripe.PaymentIntent) {
+  console.error(`PAID WITHOUT ORDER: ${reason} (${paymentIntent.id})`);
+  Sentry.captureMessage(`Paid without order: ${reason}`, {
+    level: 'fatal',
+    tags: { area: 'checkout' },
+    extra: { paymentIntentId: paymentIntent.id, amount: paymentIntent.amount, items: paymentIntent.metadata?.items },
+  });
+  await Sentry.flush(2000);
+  return NextResponse.json({ error: 'Order could not be created' }, { status: 500 });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -92,8 +110,10 @@ export async function POST(req: NextRequest) {
         });
 
         if (result.status === 'not_found') {
-          console.error(`Checkout session not found for ID: ${sessionId}`);
-          return NextResponse.json({ received: true });
+          // A late retry can arrive after the order was created and the session expired.
+          const latest = await stripe.paymentIntents.retrieve(paymentIntent.id);
+          if (latest.metadata?.order_id) return NextResponse.json({ received: true });
+          return await reportPaidWithoutOrder('checkout session not found', paymentIntent);
         }
         if (result.status === 'locked') {
           return NextResponse.json({ error: 'Order creation in progress' }, { status: 409 });
@@ -139,7 +159,7 @@ export async function POST(req: NextRequest) {
         }
       } catch (err: any) {
         console.error('Failed to create WooCommerce order:', err.message);
-        return NextResponse.json({ error: 'Order creation failed' }, { status: 500 });
+        return await reportPaidWithoutOrder('order creation failed', paymentIntent);
       }
     }
 
