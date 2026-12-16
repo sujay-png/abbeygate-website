@@ -38,3 +38,13 @@ it('does not create a second order when a retry follows a timeout', async () => 
   expect(await pay()).toEqual({ status: 'already_exists', orderId: 60, orderKey: 'k' });
   expect(created()).toHaveLength(0);
 });
+
+it('still creates the order when the payment has no email (WooCommerce rejects a blank one)', async () => {
+  request.mockImplementation(async (_path, options) => (options?.method === 'POST' ? { id: 61, order_key: 'k' } : []));
+  const result = await createOrderFromSession({
+    sessionId: 's1', paymentMethod: 'stripe', billingDetails: { name: 'A B', email: '' },
+    extraMeta: [{ key: '_stripe_intent_id', value: 'pi_2' }],
+  });
+  expect(result).toMatchObject({ status: 'created', orderId: 61 });
+  expect(JSON.parse(JSON.stringify(created()[0][1].body.billing))).not.toHaveProperty('email');
+});

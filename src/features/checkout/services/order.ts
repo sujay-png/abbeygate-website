@@ -318,7 +318,8 @@ export async function createOrderFromSession(
       city: billingDetails.address?.city || '',
       postcode: billingDetails.address?.postal_code || '',
       country: billingDetails.address?.country || '',
-      email: billingDetails.email || '',
+      // WooCommerce rejects the whole order if the email is blank, so leave it out instead.
+      email: billingDetails.email || undefined,
     };
 
     const shipping = {

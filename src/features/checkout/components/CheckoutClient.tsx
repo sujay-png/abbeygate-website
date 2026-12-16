@@ -7,7 +7,12 @@ import { ChevronDown, CreditCard, Landmark, LockKeyhole, PackageCheck, User, Sho
 import { useCart } from '@/features/cart/context/CartContext';
 import type { CheckoutQuote } from '@/features/checkout/types/quote';
 import type { CartItem, PricedItem } from '@/features/cart/context/CartContext';
-import { loadStripe, Stripe } from '@stripe/stripe-js';
+import {
+  loadStripe,
+  Stripe,
+  type StripeExpressCheckoutElementClickEvent,
+  type StripeExpressCheckoutElementConfirmEvent,
+} from '@stripe/stripe-js';
 import { Elements, PaymentElement, ExpressCheckoutElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { ImagePreviewModal } from '@/components/ui/ImagePreviewModal';
 import { PolicyModal, type PolicyType } from './PolicyModal';
@@ -207,7 +212,22 @@ function CheckoutFormContent({
     }
   }, [quoteData?.id, displayTotal <= 0]);
 
-  const handleExpressConfirm = async () => {
+  // Apple Pay, Google Pay and PayPal skip the form, so their own window has to collect the delivery address.
+  const handleExpressClick = (event: StripeExpressCheckoutElementClickEvent) => {
+    const shipping = quoteData?.quote.shipping;
+    const shippingIncVat = Math.round((shipping?.cost ?? 0) * (1 + VAT_RATE) * 100);
+    event.resolve({
+      shippingRates: [
+        {
+          id: 'quoted-delivery',
+          displayName: shipping?.label || 'Delivery',
+          amount: Math.min(shippingIncVat, Math.round(displayTotal * 100)),
+        },
+      ],
+    });
+  };
+
+  const handleExpressConfirm = async (event: StripeExpressCheckoutElementConfirmEvent) => {
     if (isFreeOrder) {
       setIsProcessing(false);
       setPaymentError('This order is completely free (£0.00). No card or Google Pay payment is required. Please use the "Place Order" button below.');
@@ -216,6 +236,16 @@ function CheckoutFormContent({
     if (!stripe || !elements) return;
     setIsProcessing(true);
     setPaymentError(null);
+
+    // Never take a payment we could not contact the customer about or deliver.
+    const email = event.billingDetails?.email;
+    const delivery = event.shippingAddress;
+    if (!email || !delivery?.address?.line1) {
+      event.paymentFailed({ reason: 'fail' });
+      setPaymentError('We need your email and delivery address to place this order. Please try again, or use the form below.');
+      setIsProcessing(false);
+      return;
+    }
 
     let activeClientSecret = clientSecret;
     if (!activeClientSecret && quoteData?.id) {
@@ -255,6 +285,18 @@ function CheckoutFormContent({
         clientSecret: activeClientSecret,
         confirmParams: {
           return_url: `${window.location.origin}/checkout/success${quoteData?.id ? `?sessionId=${quoteData.id}` : ''}`,
+          receipt_email: email,
+          shipping: {
+            name: delivery.name,
+            address: {
+              line1: delivery.address.line1,
+              line2: delivery.address.line2 || undefined,
+              city: delivery.address.city,
+              state: delivery.address.state || undefined,
+              postal_code: delivery.address.postal_code,
+              country: delivery.address.country,
+            },
+          },
         }
       });
 
@@ -464,7 +506,8 @@ function CheckoutFormContent({
               {isExpressAvailable && <h2 className="mb-4 text-center text-sm font-semibold text-brand-grey">Express checkout</h2>}
               <div className={`overflow-hidden rounded ${isExpressAvailable ? 'min-h-[44px]' : 'h-0'}`}>
                 <ExpressCheckoutElement 
-                  onConfirm={handleExpressConfirm} 
+                  onClick={handleExpressClick}
+                  onConfirm={handleExpressConfirm}
                   onAvailablePaymentMethodsChange={(event) => {
                     if (event.paymentMethods) {
                       console.log('[Stripe Express Checkout] Available methods:', event.paymentMethods);
@@ -482,6 +525,10 @@ function CheckoutFormContent({
                   }}
                   options={{
                     buttonHeight: 48,
+                    emailRequired: true,
+                    billingAddressRequired: true,
+                    shippingAddressRequired: true,
+                    allowedShippingCountries: ['GB'],
                     paymentMethods: {
                       applePay: 'always',
                       googlePay: 'always',
