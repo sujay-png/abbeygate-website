@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { woocommerceApi } from '@/lib/woocommerce/client';
+import { listOrders } from '@/lib/woocommerce/orders';
 import { getStripeClient } from '@/lib/stripe/client';
 import { getRedisClient } from '@/lib/redis';
 import { invalidateCustomerOrdersCache } from '@/features/account/services/orders';
@@ -77,10 +78,7 @@ export async function linkGuestOrder(
         [customerEmail, intent.receipt_email].map((e) => e?.trim().toLowerCase()).filter((e): e is string => !!e),
       );
       for (const email of emails) {
-        const orders = await woocommerceApi.request<LinkableOrder[]>(
-          `orders?search=${encodeURIComponent(email)}`,
-          { revalidate: false },
-        );
+        const orders = await listOrders<LinkableOrder>(`search=${encodeURIComponent(email)}`);
         const order = orders.find((o) =>
           o.meta_data?.some((m) => m.key === '_stripe_intent_id' && m.value === stripeIntentId),
         );

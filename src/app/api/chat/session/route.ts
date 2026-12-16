@@ -1,8 +1,8 @@
+import { listOrders } from '@/lib/woocommerce/orders';
 import { NextResponse } from 'next/server';
 import { getSession } from '@/features/auth/utils/session';
 import { canAccessOrder, getCustomerOrders, type WooCommerceOrder } from '@/features/account/services/orders';
 import { getAccountDetails } from '@/features/account/services/customer';
-import { woocommerceApi } from '@/lib/woocommerce/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,10 +55,7 @@ export async function GET() {
       // Also check if any guest orders were placed with this exact verified email
       if (allowEmailMatch && session.email) {
         try {
-          const emailOrders = await woocommerceApi.request<any[]>(
-            `/orders?search=${encodeURIComponent(session.email)}&per_page=10`,
-            { revalidate: 30 }
-          );
+          const emailOrders = await listOrders<any>(`search=${encodeURIComponent(session.email)}&per_page=10`, 30);
           if (Array.isArray(emailOrders)) {
             const existingIds = new Set(combinedOrders.map((o) => o.id));
             for (const eo of emailOrders) {

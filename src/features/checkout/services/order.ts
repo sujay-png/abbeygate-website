@@ -1,3 +1,4 @@
+import { listOrders } from '@/lib/woocommerce/orders';
 import { woocommerceApi } from '@/lib/woocommerce/client';
 import type { CheckoutQuote } from '../types/quote';
 import {
@@ -179,9 +180,11 @@ export async function createWooCommerceOrder(
  * our request has timed out, so a webhook retry must check before creating another one.
  */
 async function findOrderByStripeIntent(intentId: string) {
-  const orders = await woocommerceApi.request<
-    Array<{ id: number; order_key: string; meta_data?: Array<{ key: string; value: unknown }> }>
-  >('orders?per_page=50&orderby=date&order=desc', { revalidate: false });
+  const orders = await listOrders<{
+    id: number;
+    order_key: string;
+    meta_data?: Array<{ key: string; value: unknown }>;
+  }>('per_page=50&orderby=date&order=desc');
   return orders.find((o) => o.meta_data?.some((m) => m.key === '_stripe_intent_id' && m.value === intentId));
 }
 

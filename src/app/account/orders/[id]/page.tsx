@@ -1,3 +1,4 @@
+import { formatOrderStatus } from '@/lib/woocommerce/orders';
 import { getSession } from '@/features/auth/utils/session';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -80,7 +81,7 @@ export default async function OrderDetailsPage({ params }: OrderDetailsProps) {
             
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
               <p className="text-gray-700 leading-relaxed">
-                Order <strong className="font-semibold">#{order.number}</strong> was placed on <strong className="font-semibold">{formattedDate}</strong> and is currently <strong className="font-semibold capitalize">{order.status}</strong>.
+                Order <strong className="font-semibold">#{order.number}</strong> was placed on <strong className="font-semibold">{formattedDate}</strong> and is currently <strong className="font-semibold capitalize">{formatOrderStatus(order.status)}</strong>.
               </p>
               <Link
                 href={`/account/tickets/new?orderId=${order.id}`}

@@ -1,4 +1,5 @@
-import { woocommerceFetch, woocommerceApi } from '@/lib/woocommerce/client';
+import { listOrders } from '@/lib/woocommerce/orders';
+import { woocommerceFetch } from '@/lib/woocommerce/client';
 import { getStripeClient } from '@/lib/stripe/client';
 import { getCheckoutSession } from './session';
 import { storeFetch } from '@/lib/woocommerce/store-api';
@@ -160,7 +161,7 @@ export async function getOrderConfirmationData({
       // Fallback: search WooCommerce orders by customer email if available
       try {
         if (email && payment_intent) {
-          const orders = await woocommerceApi.request<any[]>(`orders?search=${encodeURIComponent(email)}`, { revalidate: false });
+          const orders = await listOrders<any>(`search=${encodeURIComponent(email)}`);
           const matchingOrder = orders?.find(o =>
             o.meta_data?.some((m: any) => m.key === '_stripe_intent_id' && m.value === payment_intent)
           );

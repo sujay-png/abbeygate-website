@@ -1,3 +1,4 @@
+import { listOrders } from '@/lib/woocommerce/orders';
 import { woocommerceApi } from '@/lib/woocommerce/client';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
 import { getRedisClient } from '@/lib/redis';
@@ -186,10 +187,7 @@ export async function getCustomerOrders(
 
     // 2a. Fetch by customer ID (bypass Next.js data cache to get fresh state)
     try {
-      const customerOrders = await woocommerceApi.request<WooCommerceOrder[]>(
-        `/orders?customer=${userId}&per_page=50`,
-        { revalidate: 0 }
-      );
+      const customerOrders = await listOrders<WooCommerceOrder>(`customer=${userId}&per_page=50`, 0);
       if (Array.isArray(customerOrders)) {
         for (const order of customerOrders) {
           orderMap.set(order.id, order);
@@ -203,10 +201,7 @@ export async function getCustomerOrders(
     if (allowEmailMatch && email && email.includes('@')) {
       const cleanEmail = email.trim().toLowerCase();
       try {
-        const emailOrders = await woocommerceApi.request<any[]>(
-          `/orders?search=${encodeURIComponent(cleanEmail)}&per_page=50`,
-          { revalidate: 0 }
-        );
+        const emailOrders = await listOrders<any>(`search=${encodeURIComponent(cleanEmail)}&per_page=50`, 0);
 
         if (Array.isArray(emailOrders)) {
           for (const rawOrder of emailOrders) {

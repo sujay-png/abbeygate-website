@@ -127,7 +127,7 @@ export function ChatOrderPicker({
                 <div className="flex items-center justify-between text-[11px] text-gray-500">
                   <span>Placed {dateStr}</span>
                   <span className="capitalize text-emerald-700 font-medium">
-                    {order.status || 'Processing'}
+                    {(order.status || 'Processing').replace(/-/g, ' ')}
                   </span>
                 </div>
 

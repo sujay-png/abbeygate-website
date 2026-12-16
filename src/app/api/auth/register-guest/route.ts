@@ -1,3 +1,4 @@
+import { listOrders } from '@/lib/woocommerce/orders';
 import { NextRequest, NextResponse } from 'next/server';
 import { woocommerceApi } from '@/lib/woocommerce/client';
 import { createSession } from '@/features/auth/utils/session';
@@ -152,10 +153,7 @@ export async function POST(req: NextRequest) {
 
       if (!orderToLink) {
         try {
-          const orders = await woocommerceApi.request<any[]>(
-            `orders?search=${encodeURIComponent(normalizedEmail)}`,
-            { revalidate: false },
-          );
+          const orders = await listOrders<any>(`search=${encodeURIComponent(normalizedEmail)}`);
           const matchingOrder = orders.find(
             (o) =>
               Number(o.customer_id) === 0 &&

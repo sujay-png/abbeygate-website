@@ -1,3 +1,4 @@
+import { formatOrderStatus } from '@/lib/woocommerce/orders';
 import { getSession } from '@/features/auth/utils/session';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -70,7 +71,7 @@ export default async function OrdersPage() {
                           })}
                         </td>
                         <td className="py-4 text-gray-600 capitalize">
-                          {order.status}
+                          {formatOrderStatus(order.status)}
                         </td>
                         <td className="py-4 text-gray-600">
                           £{parseFloat(order.total).toFixed(2)} GBP for {order.line_items.length} items
