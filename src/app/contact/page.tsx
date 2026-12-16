@@ -56,6 +56,7 @@ export default function ContactPage() {
         title={contactData.hero.title}
         overline={contactData.hero.overline}
         backgroundImage={contactData.hero.backgroundImage}
+        titleInImage
         maxWidthClass="max-w-6xl"
       />
       

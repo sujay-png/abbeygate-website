@@ -3,7 +3,7 @@ export const contactData = {
   hero: {
     title: "Contact Us",
     overline: "GET IN TOUCH",
-    backgroundImage: "/images/resources/rs-carousel-2.webp"
+    backgroundImage: "/images/banners/contact-hero.webp"
   },
   intro: "We're happy to answer questions or help you with returns. Please fill out the form below if you need assistance."
 };

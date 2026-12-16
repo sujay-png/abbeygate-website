@@ -8,9 +8,33 @@ interface PageHeroProps {
   backgroundImage?: string;
   maxWidthClass?: string;
   subtitleAlign?: 'center' | 'left';
+  /** The banner artwork already shows the title: display it as supplied, with the heading for screen readers only. */
+  titleInImage?: boolean;
 }
 
-export function PageHero({ title, overline, subtitle, backgroundImage, maxWidthClass = "max-w-[1500px]", subtitleAlign = 'center' }: PageHeroProps) {
+export function PageHero({ title, overline, subtitle, backgroundImage, maxWidthClass = "max-w-[1500px]", subtitleAlign = 'center', titleInImage = false }: PageHeroProps) {
+  if (titleInImage && backgroundImage) {
+    return (
+      <section className="w-full py-6 md:py-10">
+        <Container maxWidthClass={maxWidthClass}>
+          <h1 className="sr-only">{title}</h1>
+          {/* Phones crop the sides so the title in the artwork stays readable. */}
+          <div className="relative aspect-[3/2] w-full overflow-hidden rounded-xl sm:aspect-[2048/900] md:rounded-2xl">
+            <Image
+              src={backgroundImage}
+              alt=""
+              fill
+              priority
+              quality={95}
+              className="object-cover"
+              sizes="(max-width: 640px) 150vw, (max-width: 1400px) 100vw, 1400px"
+            />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   return (
     <section className="w-full py-6 md:py-10">
       <Container maxWidthClass={maxWidthClass}>
