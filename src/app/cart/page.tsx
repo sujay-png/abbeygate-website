@@ -18,7 +18,7 @@ import { SaveBasketModal } from '@/features/account/components/SaveBasketModal';
 import { useRouter } from 'next/navigation';
 
 import { useVat } from '@/context/VatContext';
-import { VAT_RATE, BRANDING_SETUP_FEE } from '@/features/products/utils/pricing';
+import { VAT_RATE } from '@/features/products/utils/pricing';
 
 const formatPrice = (value: number) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);

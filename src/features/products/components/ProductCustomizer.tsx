@@ -6,6 +6,7 @@ import { useLenis } from 'lenis/react';
 import type { StoreProduct, PriceTier } from '../types/store-product';
 import {
   calculateProductPrice,
+  getBrandingSetupFee,
   CUSTOMIZATION_MIN_QTY,
   formatGBP,
   isFoilBlockedProduct,
@@ -383,6 +384,37 @@ export const ProductCustomizer = ({
           <div>
             <div className="text-xl font-bold text-brand-body mb-4">Choose Branding Type</div>
             <div className={`grid grid-cols-1 ${isUvOnly ? 'max-w-sm' : 'sm:grid-cols-3'} gap-4`}>
+              {/* UV Print Card */}
+              <div 
+                onClick={() => onCustomizationChange({ ...customization, blockingType: 'UV Print', foilColor: undefined })}
+                className={`cursor-pointer rounded-xl border-2 transition-all p-3 ${customization.blockingType === 'UV Print' ? 'border-brand-primary bg-brand-tint' : 'border-[var(--brand-border)] hover:border-gray-400 bg-transparent'}`}
+              >
+                  <div 
+                    className="aspect-[3/2] rounded-lg mb-3 flex items-center justify-center overflow-hidden relative"
+                    style={brandingPreviewStyle}
+                 >
+                    {customization.logoPreviewUrl ? (
+                       <div 
+                         className="absolute inset-0 m-6 pointer-events-none"
+                         style={{
+                           backgroundImage: `url(${customization.logoPreviewUrl})`,
+                           backgroundSize: 'contain',
+                           backgroundRepeat: 'no-repeat',
+                           backgroundPosition: 'center',
+                           filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.15))'
+                         }}
+                       />
+                    ) : (
+                       <div className="text-gray-400 text-sm font-medium">Logo Preview</div>
+                    )}
+                 </div>
+                 <div className="font-bold text-brand-body">UV Print</div>
+                 <div className="text-[12px] text-gray-500 mt-1 mb-2 leading-relaxed">Full colour digital printing directly onto the product surface.</div>
+                 <div className="text-[12px] font-bold text-brand-primary mb-1">{getExtraCostLabel('UV Print')} per unit</div>
+                 <div className="text-[12px] font-bold text-brand-primary mb-2">+ {formatGBP(getBrandingSetupFee('UV Print'))} one-off set-up (ex VAT)</div>
+
+              </div>
+
               {!isUvOnly && (
                 <>
               {/* Foil Blocked Card */}
@@ -426,6 +458,7 @@ export const ProductCustomizer = ({
                  </div>
                  <div className="font-bold text-brand-body">Foil blocked</div>
                  <div className="text-[12px] text-gray-500 mt-1 mb-2 leading-relaxed">Metallic foil stamped into the cover for a premium finish.</div>
+                 <div className="text-[12px] font-bold text-brand-primary mb-2">+ {formatGBP(getBrandingSetupFee('Foil blocked'))} one-off set-up (ex VAT)</div>
 
                  
                  {customization.blockingType === 'Foil blocked' && (
@@ -525,40 +558,11 @@ export const ProductCustomizer = ({
                  </div>
                  <div className="font-bold text-brand-body">Blind debossed</div>
                  <div className="text-[12px] text-gray-500 mt-1 mb-2 leading-relaxed">Logo is pressed directly into the material for a subtle effect.</div>
+                 <div className="text-[12px] font-bold text-brand-primary mb-2">+ {formatGBP(getBrandingSetupFee('Embossed'))} one-off set-up (ex VAT)</div>
 
               </div>
                 </>
               )}
-
-              {/* UV Print Card */}
-              <div 
-                onClick={() => onCustomizationChange({ ...customization, blockingType: 'UV Print', foilColor: undefined })}
-                className={`cursor-pointer rounded-xl border-2 transition-all p-3 ${customization.blockingType === 'UV Print' ? 'border-brand-primary bg-brand-tint' : 'border-[var(--brand-border)] hover:border-gray-400 bg-transparent'}`}
-              >
-                  <div 
-                    className="aspect-[3/2] rounded-lg mb-3 flex items-center justify-center overflow-hidden relative"
-                    style={brandingPreviewStyle}
-                 >
-                    {customization.logoPreviewUrl ? (
-                       <div 
-                         className="absolute inset-0 m-6 pointer-events-none"
-                         style={{
-                           backgroundImage: `url(${customization.logoPreviewUrl})`,
-                           backgroundSize: 'contain',
-                           backgroundRepeat: 'no-repeat',
-                           backgroundPosition: 'center',
-                           filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.15))'
-                         }}
-                       />
-                    ) : (
-                       <div className="text-gray-400 text-sm font-medium">Logo Preview</div>
-                    )}
-                 </div>
-                 <div className="font-bold text-brand-body">UV Print</div>
-                 <div className="text-[12px] text-gray-500 mt-1 mb-2 leading-relaxed">Full colour digital printing directly onto the product surface.</div>
-                 <div className="text-[12px] font-bold text-brand-primary mb-4">{getExtraCostLabel('UV Print')}</div>
-
-              </div>
 
             </div>
           </div>
@@ -876,7 +880,7 @@ export const ProductCustomizer = ({
                          setIsGeneratingProof(true);
                          try {
                             const { generateDigitalProof } = await import('../utils/generate-pdf');
-                            const { calculateProductPrice, BRANDING_SETUP_FEE } = await import('../utils/pricing');
+                            const { calculateProductPrice, getBrandingSetupFee } = await import('../utils/pricing');
                             const priceDetails = calculateProductPrice({
                                 quantity,
                                 basePrice,
@@ -887,7 +891,7 @@ export const ProductCustomizer = ({
                                 cornerEdges: customization.cornerEdges,
                             });
                             const finalUnitPrice = priceDetails.unitPrice + (customization.cornerEdges !== 'None' ? getCornerEdgesPricing(product).pricePerPair : 0);
-                            const setupFee = customization.enabled ? BRANDING_SETUP_FEE : 0;
+                            const setupFee = customization.enabled ? getBrandingSetupFee(customization.blockingType) : 0;
                             const pdfBuffer = await generateDigitalProof(product, customization, quantity, finalUnitPrice, activeColorName, setupFee);
                             const blob = new Blob([pdfBuffer], { type: 'application/pdf' });
                             const url = URL.createObjectURL(blob);

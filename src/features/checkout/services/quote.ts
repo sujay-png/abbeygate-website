@@ -1,7 +1,7 @@
 import { getProductPricingFromProduct } from '@/features/products/services/pricing';
 import { storeFetch } from '@/lib/woocommerce/store-api';
 import { woocommerceFetch } from '@/lib/woocommerce/client';
-import { calculateProductPrice, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, BRANDING_SETUP_FEE, CUSTOMIZATION_MIN_QTY } from '@/features/products/utils/pricing';
+import { calculateProductPrice, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, getBrandingSetupFee, CUSTOMIZATION_MIN_QTY } from '@/features/products/utils/pricing';
 import { calculateOrderVat } from '@/features/checkout/utils/woo-order-lines';
 import { calculateShipping } from '@/features/products/utils/shipping';
 import type { StoreProduct } from '@/features/products/types/store-product';
@@ -202,7 +202,7 @@ export async function createCheckoutQuote(payload: unknown): Promise<CheckoutQuo
         );
       });
       if (firstCustomInGroup === index) {
-        setupFee = BRANDING_SETUP_FEE;
+        setupFee = getBrandingSetupFee(effectiveCustomization?.choice);
       }
     }
 

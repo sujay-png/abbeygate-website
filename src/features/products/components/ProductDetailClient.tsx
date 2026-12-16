@@ -9,7 +9,8 @@ import dynamic from 'next/dynamic';
 import type { CustomizationState } from './ProductCustomizer';
 import { useCart } from '@/features/cart/context/CartContext';
 import { useVat } from '@/context/VatContext';
-import { BRANDING_SETUP_FEE, CORNER_PAIRS_PER_PRODUCT, CUSTOMIZATION_MIN_QTY, formatGBP, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, LOGO_BLOCKING_PRICES, LOGO_CUSTOMIZATION_FEE, VAT_RATE, calculateProductPrice } from '../utils/pricing';
+import { getPageLayoutSection } from '@/data/internal-page-layouts';
+import { getBrandingSetupFee, CORNER_PAIRS_PER_PRODUCT, CUSTOMIZATION_MIN_QTY, formatGBP, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, LOGO_BLOCKING_PRICES, LOGO_CUSTOMIZATION_FEE, VAT_RATE, calculateProductPrice } from '../utils/pricing';
 import { getLogoAnchors, getImageBoundingBox, getProductPhysicalDimensionsMm, sanitizeImageUrl, stripHtml, isBicolourProduct, isHorizonProduct } from '../utils/product-helpers';
 import { parseCornerSizeMm, type ProductImageBounds } from '../utils/corner-clips';
 import { getColorBackground } from '../utils/color-helpers';
@@ -67,6 +68,9 @@ export type ColorVariant = {
   fullProduct?: StoreProduct;
 };
 
+/** Every product opens on the 25-49 price break. */
+const DEFAULT_QUANTITY = 25;
+
 type ProductDetailClientProps = {
   product: StoreProduct;
   tiers: PriceTier[];
@@ -111,6 +115,7 @@ export const ProductDetailClient = ({
   const { addItem, updateItem, items } = useCart();
   const isGifts = isGiftsProduct(product);
   const isUvOnly = isUvOnlyProduct(product);
+  const pageLayoutSection = getPageLayoutSection(product);
   const defaultBlockingType = isUvOnly ? 'UV Print' : 'Embossed';
   const cornerEdgesPricing = getCornerEdgesPricing(product);
   const activeColorHex = colorVariants.find(c => c.slug === product.slug)?.hex;
@@ -119,10 +124,10 @@ export const ProductDetailClient = ({
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const imageElementRef = useRef<HTMLDivElement>(null);
   const customizerSectionRef = useRef<HTMLDivElement>(null);
-  const [quantity, setQuantity] = useState(isGifts ? 1 : 25);
+  const [quantity, setQuantity] = useState(DEFAULT_QUANTITY);
   const [priceDetails, setPriceDetails] = useState({
     unitPrice: basePrice,
-    totalPrice: basePrice * (isGifts ? 1 : 25),
+    totalPrice: basePrice * DEFAULT_QUANTITY,
     statusText: '',
     statusColor: '',
     discountRate: 0,
@@ -405,7 +410,8 @@ export const ProductDetailClient = ({
   // Split that premium back out so the summary matches the client-approved
   // Products / Branding / Extras breakdown without charging it twice.
   const productsTotal = Math.max(0, priceDetails.totalPrice - brandingApplicationTotal);
-  const customizationSubtotal = productsTotal + BRANDING_SETUP_FEE + brandingApplicationTotal + cornerEdgesTotal;
+  const setupFee = getBrandingSetupFee(customization.blockingType);
+  const customizationSubtotal = productsTotal + setupFee + brandingApplicationTotal + cornerEdgesTotal;
   const getSelectedTierUnitPrice = (tier: PriceTier) => {
     let price = tier.price;
 
@@ -860,6 +866,19 @@ export const ProductDetailClient = ({
             })()}
           </div>
         </details>
+      )}
+
+      {pageLayoutSection && (
+        <Link
+          href={`/internal-page-layouts#${pageLayoutSection.id}`}
+          className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-brand-primary bg-brand-tint p-4 text-[14px] font-bold text-brand-primary transition-colors hover:bg-brand-soft"
+        >
+          <span>
+            View {pageLayoutSection.label} page layouts
+            <span className="mt-0.5 block text-[12px] font-normal text-brand-body">See what comes as standard and the optional extras</span>
+          </span>
+          <span aria-hidden="true">→</span>
+        </Link>
       )}
 
       {/* Specifications Accordion (Sourced from Special Features) */}
@@ -1332,7 +1351,7 @@ export const ProductDetailClient = ({
             <div className="rounded-lg border border-gray-200 bg-white overflow-hidden shadow-sm">
               <div className="p-4 space-y-3 text-[13px] text-gray-600">
                 <div className="flex justify-between gap-4 font-bold text-brand-body"><dt>Products total</dt><dd>{formatGBP(productsTotal)}</dd></div>
-                <div className="flex justify-between gap-4 font-bold text-gray-500"><dt>Branding set-up (one-off)</dt><dd>{formatGBP(BRANDING_SETUP_FEE)}</dd></div>
+                <div className="flex justify-between gap-4 font-bold text-gray-500"><dt>Branding set-up (one-off)</dt><dd>{formatGBP(setupFee)}</dd></div>
                 <div className="flex justify-between gap-4 font-bold text-gray-500">
                   <dt>{customization.blockingType === 'Foil blocked' ? 'Foil blocking' : customization.blockingType}</dt>
                   <dd>{formatGBP(brandingApplicationTotal)}</dd>

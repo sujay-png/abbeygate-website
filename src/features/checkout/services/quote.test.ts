@@ -139,6 +139,8 @@ describe('createCheckoutQuote', () => {
     expect(quote.lines[0].customization?.choice).toBe('UV Print');
     expect(quote.lines[0].customization?.foilColor).toBeUndefined();
     expect(quote.lines[0].unitPrice).toBe(12);
+    // Digital (UV) printing has its own £24 set-up charge, not the £48 branding one
+    expect(quote.lines[0].lineTotal).toBe(12 * 25 + 24);
   });
 
   it('prevents colourGroupId bulk-pricing bypass across unrelated products', async () => {

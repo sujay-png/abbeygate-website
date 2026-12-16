@@ -6,7 +6,7 @@ import type { StoreProduct, PriceTier } from '@/features/products/types/store-pr
 import { calculateShipping } from '@/features/products/utils/shipping';
 import { calculateOrderVat } from '@/features/checkout/utils/woo-order-lines';
 import { getCurrentPrices, type CurrentPrices } from '../services/cart-prices';
-import { calculateProductPrice, CUSTOMIZATION_MIN_QTY, getCornerEdgesPricing, isUvOnlyProduct, BRANDING_SETUP_FEE } from '@/features/products/utils/pricing';
+import { calculateProductPrice, CUSTOMIZATION_MIN_QTY, getCornerEdgesPricing, isUvOnlyProduct, getBrandingSetupFee } from '@/features/products/utils/pricing';
 import * as idb from '@/lib/idb';
 import toast from 'react-hot-toast';
 import { getCloudCart, saveCloudCart, clearCloudCart } from '@/features/cart/services/cart-sync';
@@ -301,14 +301,16 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
       const customizationEnabled = !(item.isGifts ?? false) && groupQuantity >= CUSTOMIZATION_MIN_QTY && !!item.customization?.enabled;
 
+      // These products are UV print only; checkout applies the same rule.
+      const blockingType = isUvOnlyProduct(item as Pick<StoreProduct, 'name' | 'slug' | 'sku'>) ? 'UV Print' : item.customization?.choice;
+
       if (item.basePrice !== undefined) {
         unitPrice = calculateProductPrice({
           quantity: groupQuantity,
           basePrice: item.basePrice,
           tiers: item.priceTiers ?? [],
           customizationEnabled,
-          // These products are UV print only; checkout applies the same rule.
-          blockingType: isUvOnlyProduct(item as Pick<StoreProduct, 'name' | 'slug' | 'sku'>) ? 'UV Print' : item.customization?.choice,
+          blockingType,
           cornerEdges: item.customization?.cornerEdges,
           cornerEdgePrice: item.customization?.cornerEdges && item.customization.cornerEdges !== 'None' ? getCornerEdgesPricing(item as any).pricePerPair : 0,
           isGifts: item.isGifts ?? false,
@@ -319,7 +321,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         const setupGroupKey = item.colourGroupId ?? item.key;
         if (!seenCustomGroups.has(setupGroupKey)) {
           seenCustomGroups.add(setupGroupKey);
-          setupFee = BRANDING_SETUP_FEE;
+          setupFee = getBrandingSetupFee(blockingType);
         }
       }
 

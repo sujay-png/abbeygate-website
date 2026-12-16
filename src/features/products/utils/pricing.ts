@@ -2,6 +2,13 @@ import type { BasePriceRange, StoreProduct, PriceTier } from "../types/store-pro
 
 export const LOGO_CUSTOMIZATION_FEE = 0.52;
 export const BRANDING_SETUP_FEE = 48;
+export const DIGITAL_PRINT_SETUP_FEE = 24;
+
+/** One-off set-up charge (ex VAT) for a branding method. Digital (UV) printing costs less to set up. */
+export function getBrandingSetupFee(blockingType?: string): number {
+  return blockingType?.toLowerCase() === 'uv print' ? DIGITAL_PRINT_SETUP_FEE : BRANDING_SETUP_FEE;
+}
+
 export const CORNER_PAIRS_PER_PRODUCT = 1;
 export const CUSTOMIZATION_MIN_QTY = 1;
 export const VAT_RATE = 0.20;

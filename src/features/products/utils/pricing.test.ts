@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getCornerEdgesPricing, isUvOnlyProduct } from './pricing';
+import { getBrandingSetupFee, getCornerEdgesPricing, isUvOnlyProduct } from './pricing';
 
 describe('getCornerEdgesPricing', () => {
   it('returns null size and 0 price for A6 notebooks where extras are disabled', () => {
@@ -54,3 +54,10 @@ describe('isUvOnlyProduct', () => {
   });
 });
 
+describe('getBrandingSetupFee', () => {
+  it('is £24 for digital (UV) printing and £48 for other branding', () => {
+    expect(getBrandingSetupFee('UV Print')).toBe(24);
+    expect(getBrandingSetupFee('Foil blocked')).toBe(48);
+    expect(getBrandingSetupFee('Embossed')).toBe(48);
+  });
+});

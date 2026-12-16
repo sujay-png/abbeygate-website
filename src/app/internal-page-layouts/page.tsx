@@ -1,7 +1,7 @@
 import { Breadcrumb, PageHero } from '@/components/content';
 import { CustomisationCTA } from '@/components/shared/CustomisationCTA';
 import { PageLayoutViewer } from '@/components/resources/PageLayoutViewer';
-import { internalPageLayoutsData } from '@/data/internal-page-layouts';
+import { internalPageLayoutsHero, pageLayoutSections } from '@/data/internal-page-layouts';
 import type { Metadata } from "next";
 import { getSEOMetadata } from "@/lib/seo";
 
@@ -13,15 +13,12 @@ export default function InternalPageLayoutsPage() {
       <Breadcrumb paths={[{ label: 'Home', href: '/' }, { label: 'Internal Page Layouts' }]} />
       
       <PageHero 
-        title={internalPageLayoutsData.hero.title} 
-        overline={internalPageLayoutsData.hero.overline}
-        backgroundImage={internalPageLayoutsData.hero.backgroundImage} 
+        title={internalPageLayoutsHero.title} 
+        overline={internalPageLayoutsHero.overline}
+        backgroundImage={internalPageLayoutsHero.backgroundImage} 
       />
       
-      <PageLayoutViewer 
-        diaries={internalPageLayoutsData.diaries}
-        notebooks={internalPageLayoutsData.notebooks}
-      />
+      <PageLayoutViewer sections={pageLayoutSections} />
       
       <CustomisationCTA />
     </main>
