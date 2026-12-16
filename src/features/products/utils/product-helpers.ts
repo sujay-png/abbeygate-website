@@ -272,6 +272,16 @@ export function getProductBaseAmount(product: StoreProduct): number {
   return price / 1.2;
 }
 
+/** Ex-VAT prices for a listing card: `minAmount` at the largest quantity threshold, `amount` at the smallest. */
+export function getListingPrices(
+  product: StoreProduct,
+): { amount: number; minAmount?: number; minAmountQuantity?: number } {
+  const range = product.base_price_range;
+  return range
+    ? { amount: range.single, minAmount: range.bulk, minAmountQuantity: range.bulkQuantity }
+    : { amount: getProductBaseAmount(product) };
+}
+
 export function getLogoAnchorsFromMm(widthMm: number, heightMm: number) {
   const aspectRatio = widthMm / Math.max(heightMm, 1);
   
@@ -452,14 +462,14 @@ export function sortProducts(products: StoreProduct[], sort: SortOption = 'bests
   switch (sort) {
     case 'price-low':
       return sorted.sort((a, b) => {
-        const priceA = parseFloat(a.prices?.price || '0');
-        const priceB = parseFloat(b.prices?.price || '0');
+        const priceA = getListingPrices(a).amount;
+        const priceB = getListingPrices(b).amount;
         return priceA - priceB;
       });
     case 'price-high':
       return sorted.sort((a, b) => {
-        const priceA = parseFloat(a.prices?.price || '0');
-        const priceB = parseFloat(b.prices?.price || '0');
+        const priceA = getListingPrices(a).amount;
+        const priceB = getListingPrices(b).amount;
         return priceB - priceA;
       });
     case 'date-old':

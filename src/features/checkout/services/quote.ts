@@ -1,7 +1,8 @@
 import { getProductPricingFromProduct } from '@/features/products/services/pricing';
 import { storeFetch } from '@/lib/woocommerce/store-api';
 import { woocommerceFetch } from '@/lib/woocommerce/client';
-import { calculateProductPrice, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, VAT_RATE, BRANDING_SETUP_FEE, CUSTOMIZATION_MIN_QTY } from '@/features/products/utils/pricing';
+import { calculateProductPrice, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, BRANDING_SETUP_FEE, CUSTOMIZATION_MIN_QTY } from '@/features/products/utils/pricing';
+import { calculateOrderVat } from '@/features/checkout/utils/woo-order-lines';
 import { calculateShipping } from '@/features/products/utils/shipping';
 import type { StoreProduct } from '@/features/products/types/store-product';
 import type { CheckoutQuote, CheckoutQuoteItemInput, CheckoutQuoteRequest } from '@/features/checkout/types/quote';
@@ -236,8 +237,9 @@ export async function createCheckoutQuote(payload: unknown): Promise<CheckoutQuo
   if (coupon.isHundredPercent || couponCode?.toLowerCase() === 'abbeygate100') {
     discountAmount = subtotal + shipping.cost;
   }
-  const taxableAmount = Math.max(0, subtotal + shipping.cost - discountAmount);
-  const vat = Number((taxableAmount * VAT_RATE).toFixed(2));
+  const shippingCost = Number(shipping.cost.toFixed(2));
+  const taxableAmount = Math.max(0, subtotal + shippingCost - discountAmount);
+  const vat = taxableAmount > 0 ? calculateOrderVat(lines, shippingCost, discountAmount) : 0;
 
   return {
     currency: 'GBP',
@@ -254,7 +256,7 @@ export async function createCheckoutQuote(payload: unknown): Promise<CheckoutQuo
     subtotal,
     discount: discountAmount,
     couponCode: coupon.couponCode || (couponCode?.toLowerCase() === 'abbeygate100' ? 'ABBEYGATE100' : undefined),
-    shipping: { label: shipping.label, cost: Number(shipping.cost.toFixed(2)) },
+    shipping: { label: shipping.label, cost: shippingCost },
     vat,
     total: Number((taxableAmount + vat).toFixed(2)),
     warnings: ['Coupon product restrictions, customer-specific restrictions, and usage reservation must be re-validated when the WooCommerce order is created.'],

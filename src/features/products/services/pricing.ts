@@ -1,7 +1,7 @@
 import { cache } from "react";
-import type { PriceTier } from "../types/store-product";
+import type { BasePriceRange, PriceTier } from "../types/store-product";
 import type { StoreProduct } from "../types/store-product";
-import { parsePriceTiersFromMeta, parseStorePrice } from "../utils/pricing";
+import { getBasePriceRange, parsePriceTiersFromMeta, parseStorePrice, VAT_RATE } from "../utils/pricing";
 import { getAllRestProducts, getRestProductMeta } from "./store-products";
 
 export type ProductPricingData = {
@@ -65,70 +65,19 @@ export function buildDefaultTiers(basePrice: number): PriceTier[] {
 }
 
 /**
- * Fetch and extract the lowest ex-VAT unit price for all products.
- * Uses WooCommerce REST API meta_data (_without_customisation_tiered_price or B2BKing pricetiers)
- * and caches the result with tag 'products' and 24-hour revalidation.
+ * Ex-VAT, no-customisation price range (largest to smallest quantity threshold) for each product.
+ * Reads the cached REST catalogue, which is tagged 'products' with 24-hour revalidation.
  */
-export const getProductLowestPriceMap = cache(async (productIds?: number[]): Promise<Record<number, number>> => {
-  if (!hasRestCredentials()) {
-    return {};
+export const getProductPriceRangeMap = cache(async (): Promise<Record<number, BasePriceRange>> => {
+  if (!hasRestCredentials()) return {};
+
+  const ranges: Record<number, BasePriceRange> = {};
+  for (const product of await getAllRestProducts()) {
+    if (!product?.id) continue;
+    // WooCommerce prices include VAT; tier prices do not.
+    const basePrice = (parseFloat(product.regular_price || '0') || 0) / (1 + VAT_RATE);
+    const range = getBasePriceRange(parsePriceTiersFromMeta(product.meta_data, basePrice), basePrice);
+    if (range) ranges[product.id] = range;
   }
-
-  try {
-    const allRest = await getAllRestProducts();
-    const idFilter = productIds && productIds.length > 0 ? new Set(productIds) : null;
-    const priceMap: Record<number, number> = {};
-
-    for (const p of allRest) {
-      if (!p || !p.id) continue;
-      if (idFilter && !idFilter.has(p.id)) continue;
-      const metaData = p.meta_data || [];
-      const basePrice = parseFloat(p.regular_price || '0') || 0;
-
-      // 1. Check _without_customisation_tiered_price (first priority for No Customisation)
-      const noCustMeta = metaData.find(
-        (m) => m.key === '_without_customisation_tiered_price' && m.value
-      );
-      if (noCustMeta && typeof noCustMeta.value === 'string' && noCustMeta.value.includes(':')) {
-        const prices = noCustMeta.value
-          .split(';')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((part) => parseFloat(part.split(':')[1]))
-          .filter((val) => !isNaN(val) && val > 0);
-        if (prices.length > 0) {
-          priceMap[p.id] = Math.min(...prices);
-          continue;
-        }
-      }
-
-      // 2. Check b2bking tiers
-      const b2bMeta = metaData.find(
-        (m) =>
-          (m.key.includes('b2bking_product_pricetiers') || m.key === 'b2bking_tiered_price_rules') &&
-          m.value
-      );
-      if (b2bMeta && typeof b2bMeta.value === 'string' && b2bMeta.value.includes(':')) {
-        const prices = b2bMeta.value
-          .split(';')
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .map((part) => parseFloat(part.split(':')[1]))
-          .filter((val) => !isNaN(val) && val > 0);
-        if (prices.length > 0) {
-          priceMap[p.id] = Math.min(...prices);
-          continue;
-        }
-      }
-
-      if (basePrice > 0) {
-        priceMap[p.id] = basePrice;
-      }
-    }
-
-    return priceMap;
-  } catch (err) {
-    console.warn('Failed to load product lowest price map:', err);
-    return {};
-  }
+  return ranges;
 });

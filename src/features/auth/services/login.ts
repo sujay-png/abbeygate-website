@@ -6,6 +6,7 @@ import { cookies, headers } from 'next/headers';
 import { authRateLimit } from '@/lib/rate-limit';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
 import { sanitizeUserError } from '@/lib/error-sanitizer';
+import { linkPendingOrders } from '@/features/checkout/services/link-guest-order';
 
 export type LoginState = {
   success: boolean;
@@ -137,6 +138,9 @@ export async function loginCustomer(
 
     // Setup the secure session cookie
     await createSession(data.user.id, data.user.email, data.user.roles);
+
+    // Pick up any guest order waiting on a password reset requested from the order confirmation page
+    await linkPendingOrders(Number(data.user.id), data.user.email);
     
     // We don't return here, we fall through to redirect outside the try-catch
   } catch (error: unknown) {

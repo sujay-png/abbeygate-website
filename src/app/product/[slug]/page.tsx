@@ -11,7 +11,7 @@ import { getProductPricingFromProduct } from '@/features/products/services/prici
 import { getProductHexValues } from '@/features/products/services/product-colors';
 import { getProductBreadcrumbs } from '@/features/products/utils/breadcrumb';
 import { getProductBaseAmount } from '@/features/products/utils/product-helpers';
-import { parseStorePrice, VAT_RATE } from '@/features/products/utils/pricing';
+import { getBasePriceRange, getSinglePriceIncVat } from '@/features/products/utils/pricing';
 import type { Metadata } from 'next';
 import { PRODUCT_SEO } from '@/data/product-seo';
 import { getSEOMetadata, jsonLd, SITE_URL } from '@/lib/seo';
@@ -242,13 +242,9 @@ export default async function ProductPage({ params }: PageProps) {
     currentBaseName = product.name;
   }
 
-  const rawIncVatPrice = parseStorePrice(
-    product.prices?.price ?? '0',
-    product.prices?.currency_minor_unit ?? 2
-  );
-  const schemaPrice = Number(
-    (rawIncVatPrice > 0 ? rawIncVatPrice : pricing.basePrice * (1 + VAT_RATE)).toFixed(2)
-  );
+  // Same single-unit, no-customisation price as the price table on the page.
+  const priceRange = getBasePriceRange(pricing.tiers, pricing.basePrice);
+  const schemaPrice = priceRange ? getSinglePriceIncVat(priceRange) : 0;
 
   return (
     <div className="min-h-screen bg-brand-cream">

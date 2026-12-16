@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Container } from "@/components/ui/Container";
 import { ProductCard } from "@/components/ui/ProductCard";
-import { getProductBaseAmount, stripHtml } from "@/features/products/utils/product-helpers";
+import { getListingPrices, stripHtml } from "@/features/products/utils/product-helpers";
 import { getRelatedProductsAction } from '../actions/get-related-products';
 import type { StoreProduct } from '../types/store-product';
 
@@ -70,8 +70,8 @@ export const RelatedProductsClient = ({
                 <ProductCard
                   title={product.name}
                   description={stripHtml(product.short_description)}
-                  baseAmount={getProductBaseAmount(product)}
-                  minAmount={product.lowest_price}
+                  baseAmount={getListingPrices(product).amount}
+                  minAmount={getListingPrices(product).minAmount}
                   imageUrl={product.images[0]?.thumbnail || product.images[0]?.src}
                   href={`/product/${product.slug}`}
                   compact={true}

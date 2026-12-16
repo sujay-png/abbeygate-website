@@ -1,3 +1,4 @@
+import { VAT_RATE } from '@/features/products/utils/pricing';
 import type { CheckoutQuoteLine } from '../types/quote';
 
 export type WooOrderLineItemPayload = {
@@ -9,15 +10,8 @@ export type WooOrderLineItemPayload = {
   meta_data: Array<{ key: string; value: string }>;
 };
 
-/**
- * Maps checkout quote lines into WooCommerce REST order `line_items`.
- * Always sets explicit `subtotal` (ex-VAT) alongside `total` so WooCommerce does not
- * fall back to VAT-inclusive catalog prices and misreport VAT as a line discount.
- */
-export function buildWooOrderLineItems(
-  lines: CheckoutQuoteLine[],
-  merchandiseDiscount = 0,
-): WooOrderLineItemPayload[] {
+/** Splits a merchandise discount across lines, in pence, and returns each line's net amount in pence. */
+function getNetLineCents(lines: Pick<CheckoutQuoteLine, 'lineTotal'>[], merchandiseDiscount: number): number[] {
   const merchandiseSubtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
   const clampedDiscount = Math.min(merchandiseSubtotal, Math.max(0, merchandiseDiscount));
   let remainingDiscountCents = Math.round(clampedDiscount * 100);
@@ -38,14 +32,41 @@ export function buildWooOrderLineItems(
       remainingDiscountCents = Math.max(0, remainingDiscountCents - lineDiscountCents);
     }
 
-    const netLineCents = Math.max(0, lineCents - lineDiscountCents);
+    return Math.max(0, lineCents - lineDiscountCents);
+  });
+}
 
+/**
+ * VAT the way WooCommerce calculates it on the order: rounded per line and on shipping, then added up.
+ * Rounding once on the total instead can leave the order a penny or two off what was charged.
+ */
+export function calculateOrderVat(
+  lines: Pick<CheckoutQuoteLine, 'lineTotal'>[],
+  shippingCost: number,
+  merchandiseDiscount = 0,
+): number {
+  const netCents = [...getNetLineCents(lines, merchandiseDiscount), Math.round(shippingCost * 100)];
+  return netCents.reduce((sum, cents) => sum + Math.round(cents * VAT_RATE), 0) / 100;
+}
+
+/**
+ * Maps checkout quote lines into WooCommerce REST order `line_items`.
+ * Always sets explicit `subtotal` (ex-VAT) alongside `total` so WooCommerce does not
+ * fall back to VAT-inclusive catalog prices and misreport VAT as a line discount.
+ */
+export function buildWooOrderLineItems(
+  lines: CheckoutQuoteLine[],
+  merchandiseDiscount = 0,
+): WooOrderLineItemPayload[] {
+  const netLineCents = getNetLineCents(lines, merchandiseDiscount);
+
+  return lines.map((line, index) => {
     return {
       product_id: parseInt(line.productId, 10),
       ...(line.variationId ? { variation_id: parseInt(line.variationId, 10) } : {}),
       quantity: line.quantity,
-      subtotal: (lineCents / 100).toFixed(2),
-      total: (netLineCents / 100).toFixed(2),
+      subtotal: line.lineTotal.toFixed(2),
+      total: (netLineCents[index] / 100).toFixed(2),
       meta_data:
         line.customization && line.customization.enabled
           ? [

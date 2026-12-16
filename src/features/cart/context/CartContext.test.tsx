@@ -15,6 +15,9 @@ vi.mock('@/features/cart/services/cart-sync', () => ({
   syncCartToCloud: vi.fn().mockResolvedValue(undefined),
 }));
 
+const { getCurrentPrices } = vi.hoisted(() => ({ getCurrentPrices: vi.fn() }));
+vi.mock('@/features/cart/services/cart-prices', () => ({ getCurrentPrices }));
+
 const mockTiers = [
   { min: 1, max: 24, price: 10, noCustomisationPrice: 9.48 },
   { min: 25, max: 49, price: 8, noCustomisationPrice: 7.48 },
@@ -25,6 +28,32 @@ describe('CartContext & pricedItems', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (idb.get as any).mockResolvedValue([]);
+    getCurrentPrices.mockResolvedValue({});
+  });
+
+  it('replaces stored prices with current ones, including for saved baskets without price breaks', async () => {
+    (idb.get as any).mockResolvedValue([
+      { key: 'old', productId: '4185', name: 'Old price', price: 4.58, basePrice: 4.58, priceTiers: [{ min: 1, max: null, price: 4.58 }], quantity: 10 },
+      { key: 'saved', productId: '4185', name: 'Saved basket', price: 4.58, quantity: 50 },
+    ]);
+    getCurrentPrices.mockResolvedValue({
+      '4185': {
+        basePrice: 8.99 / 1.2,
+        priceTiers: [
+          { min: 1, max: 49, price: 9.09, noCustomisationPrice: 8.99 / 1.2 },
+          { min: 50, max: null, price: 4.33, noCustomisationPrice: 3.81 },
+        ],
+        isGifts: false,
+        categorySlugs: ['pocket-diaries'],
+      },
+    });
+
+    const { result } = renderHook(() => useCart(), { wrapper: CartProvider });
+    await waitFor(() => expect(result.current.pricedItems[1]?.unitPrice).toBe(3.81));
+
+    // 10 x £8.99 inc VAT is £89.90, so £74.92 ex VAT (not 10 x a rounded £7.49).
+    expect(result.current.pricedItems.map((i) => i.lineTotal)).toEqual([74.92, 190.5]);
+    expect(getCurrentPrices).toHaveBeenCalledTimes(1);
   });
 
   it('hydrates cart from IDB', async () => {

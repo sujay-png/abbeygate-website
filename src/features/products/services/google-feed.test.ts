@@ -164,6 +164,19 @@ describe('Google Merchant Center Feed Generator', () => {
     expect(xml).toContain('<g:image_link>https://dashboard.abbeygate-business.com/wp-content/uploads/eco.jpg</g:image_link>');
   });
 
+  it('publishes the no-customisation price with VAT instead of the WooCommerce prices', () => {
+    const [product, onSale] = mockProducts;
+    const base_price_range = { bulk: 1.77, bulkQuantity: 1000, single: 6.25 };
+    const xml = generateGoogleMerchantXml(
+      [{ ...product, base_price_range }, { ...onSale, base_price_range }],
+      'https://abbeygate-england.co.uk',
+    );
+
+    expect(xml.match(/<g:price>7\.50 GBP<\/g:price>/g)).toHaveLength(2);
+    expect(xml).not.toContain('15.50 GBP');
+    expect(xml).not.toContain('<g:sale_price>');
+  });
+
   it('excludes invalid products like zero-price items', () => {
     const xml = generateGoogleMerchantXml(mockProducts, 'https://abbeygate-england.co.uk');
 

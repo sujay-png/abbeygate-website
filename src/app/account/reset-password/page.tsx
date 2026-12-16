@@ -38,10 +38,10 @@ function ResetPasswordForm() {
         <h2 className="text-xl font-semibold mb-2">Password Updated!</h2>
         <p className="mb-6">{resetState.message}</p>
         <Link 
-          href="/account"
+          href={resetState.orderSaved ? '/account/orders' : '/account'}
           className="inline-flex h-11 px-8 bg-brand-primary text-white text-[15px] font-medium rounded-md hover:bg-brand-primary-dark transition-all duration-200 items-center justify-center"
         >
-          Go to Login
+          {resetState.orderSaved ? 'View My Orders' : 'Go to Login'}
         </Link>
       </div>
     );

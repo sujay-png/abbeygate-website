@@ -1666,12 +1666,13 @@ export const ProductDetailClient = ({
               const nextTier = currentTierIndex >= 0 && currentTierIndex < tiers.length - 1 ? tiers[currentTierIndex + 1] : null;
 
               if (nextTier) {
-                const potentialSavings = (priceDetails.unitPrice - nextTier.price) * nextTier.min;
+                const nextUnitPrice = isGifts || !customization.enabled ? (nextTier.noCustomisationPrice ?? nextTier.price) : nextTier.price;
+                const potentialSavings = (priceDetails.unitPrice - nextUnitPrice) * nextTier.min;
                 if (potentialSavings > 0) {
                   return (
                     <div className="bg-[#e9f2f2] rounded-lg px-5 py-5 border border-[#c2dede]">
                       <div className="font-bold text-[#355a5a] text-[15px] mb-1">You could save {formatGBP(potentialSavings)}</div>
-                      <div className="text-[13px] text-gray-500 font-medium mb-4">by ordering {nextTier.min} units ({formatGBP(nextTier.price)} per unit, ex VAT)</div>
+                      <div className="text-[13px] text-gray-500 font-medium mb-4">by ordering {nextTier.min} units ({formatGBP(nextUnitPrice)} per unit, ex VAT)</div>
                       <button
                         type="button"
                         onClick={() => setQuantity(nextTier.min)}
@@ -1711,7 +1712,7 @@ export const ProductDetailClient = ({
 
           {/* VOLUME PRICING TABLE */}
           {tiers.length > 0 && (() => {
-            const isNoCustomization = !isGifts && !customization.enabled;
+            const isNoCustomization = isGifts || !customization.enabled;
 
             return (
               <div className="mt-1 border border-gray-200 rounded-lg bg-transparent overflow-hidden">

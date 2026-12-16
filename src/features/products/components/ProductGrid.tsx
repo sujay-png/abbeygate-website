@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import type { StoreProduct } from '../types/store-product';
-import { getProductBaseAmount, sanitizeImageUrl, getProductImageTransform } from '../utils/product-helpers';
-import { PriceDisplay } from '@/components/shared/PriceDisplay';
+import { sanitizeImageUrl, getProductImageTransform } from '../utils/product-helpers';
+import { ListingPrice } from './ListingPrice';
 
 type ProductGridProps = {
   products: StoreProduct[];
@@ -78,15 +78,7 @@ export const ProductGrid = ({ products, hasProductsInCategory = true }: ProductG
               {product.name}
             </h3>
 
-            {getProductBaseAmount(product) > 0 && (
-              <div className="mt-auto">
-                <PriceDisplay
-                  amount={getProductBaseAmount(product)}
-                  minAmount={product.lowest_price}
-                  showBelowVatLabel={true}
-                />
-              </div>
-            )}
+            <ListingPrice product={product} />
           </Link>
         );
       })}

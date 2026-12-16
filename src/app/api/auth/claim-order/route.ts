@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { woocommerceApi } from '@/lib/woocommerce/client';
 import { createSession } from '@/features/auth/utils/session';
-import { getStripeClient } from '@/lib/stripe/client';
-import { getCheckoutSession, updateCheckoutSession } from '@/features/checkout/services/session';
-import { invalidateCustomerOrdersCache } from '@/features/account/services/orders';
+import { linkGuestOrder } from '@/features/checkout/services/link-guest-order';
 import { enquiryRateLimit } from '@/lib/rate-limit';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
 
@@ -46,66 +43,13 @@ export async function POST(req: NextRequest) {
     // 2. Log customer in to the Next.js session
     await createSession(customerId, data.user.email, data.user.roles, { emailVerified: true });
 
-    // 3. Link unassigned guest WooCommerce order only
-    if (orderId) {
-      try {
-        const order = await woocommerceApi
-          .request<{ id: number; order_key: string; customer_id: number }>(
-            `orders/${encodeURIComponent(String(orderId))}`,
-            { revalidate: false }
-          )
-          .catch(() => null);
-
-        if (order && typeof orderKey === 'string' && order.order_key === orderKey && Number(order.customer_id) === 0) {
-          await woocommerceApi.request(`orders/${order.id}`, {
-            method: 'PUT',
-            body: { customer_id: customerId }
-          });
-          await invalidateCustomerOrdersCache(customerId);
-        }
-      } catch (err) {
-        console.error('Failed to link order to logged-in user:', err);
-      }
-    }
-
-    // 4. Link Stripe order only with client_secret proof and unassigned ownership
-    if (stripeIntentId && typeof stripeClientSecret === 'string' && stripeClientSecret) {
-      try {
-        const stripe = getStripeClient();
-        const intent = await stripe.paymentIntents.retrieve(String(stripeIntentId));
-        if (intent.client_secret === stripeClientSecret) {
-          const checkoutSessionId = intent.metadata?.checkoutSessionId;
-          if (checkoutSessionId) {
-            const currentSession = await getCheckoutSession(checkoutSessionId);
-            if (currentSession && (!currentSession.customerId || Number(currentSession.customerId) === 0)) {
-              await updateCheckoutSession(checkoutSessionId, { customerId });
-            }
-          }
-
-          if (userEmail) {
-            const orders = await woocommerceApi.request<any[]>(
-              `orders?search=${encodeURIComponent(userEmail)}`,
-              { revalidate: false },
-            );
-            const matchingOrder = orders.find(
-              (o) =>
-                Number(o.customer_id) === 0 &&
-                o.meta_data?.some((m: any) => m.key === '_stripe_intent_id' && m.value === stripeIntentId),
-            );
-
-            if (matchingOrder) {
-              await woocommerceApi.request(`orders/${matchingOrder.id}`, {
-                method: 'PUT',
-                body: { customer_id: customerId },
-              });
-              await invalidateCustomerOrdersCache(customerId);
-            }
-          }
-        }
-      } catch (err) {
-        console.error('Failed to link Stripe order to logged-in user:', err);
-      }
-    }
+    // 3. Link the guest order they just placed, if the proof checks out and nobody else owns it
+    await linkGuestOrder(Number(customerId), userEmail, {
+      orderId: orderId ? String(orderId) : undefined,
+      orderKey: typeof orderKey === 'string' ? orderKey : undefined,
+      stripeIntentId: stripeIntentId ? String(stripeIntentId) : undefined,
+      stripeClientSecret: typeof stripeClientSecret === 'string' ? stripeClientSecret : undefined,
+    });
 
     return NextResponse.json({ success: true, customerId });
   } catch (error: any) {

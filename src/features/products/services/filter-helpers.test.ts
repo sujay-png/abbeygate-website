@@ -4,6 +4,7 @@ import {
   normalizeColourTerms,
   extractSizeTerms,
   extractColourTerms,
+  toListingProduct,
 } from './filter-helpers';
 import { countProductsForTerm, productMatchesFilters } from '../utils/product-helpers';
 import { searchProducts } from '../utils/search-helpers';
@@ -421,5 +422,22 @@ describe('filter-helpers collection extraction and counting', () => {
     // Filter counts: Green is present on 2 products (both 401 and 402), Black on 1 product
     expect(countProductsForTerm(allProducts, 'pa_colour', 'green', {}, 'filter_colour')).toBe(2);
     expect(countProductsForTerm(allProducts, 'pa_colour', 'black', {}, 'filter_colour')).toBe(1);
+  });
+});
+
+describe('Features attribute', () => {
+  it('offers only the features carried by products on the page', async () => {
+    const features = (slug: string, name: string) => [
+      { id: 7, name: 'Features', taxonomy: 'pa_features', has_variations: false, terms: [{ id: 204, name, slug }] },
+    ];
+    const { allProducts, filterAttributes, attributeTerms } = await getFilterDataForProducts([
+      createMockProduct({ id: 1, attributes: features('pen-holder', 'Pen Holder') }),
+      createMockProduct({ id: 2, attributes: features('elastic-strap', 'Elastic Strap') }),
+      createMockProduct({ id: 3 }),
+    ]);
+    const attribute = filterAttributes.find((a) => a.taxonomy === 'pa_features')!;
+    expect(attributeTerms[attribute.id].map((t) => t.name)).toEqual(['Elastic Strap', 'Pen Holder']);
+    const matches = allProducts.map(toListingProduct).filter((p) => productMatchesFilters(p, { filter_features: ['pen-holder'] }));
+    expect(matches.map((p) => p.id)).toEqual([1]);
   });
 });

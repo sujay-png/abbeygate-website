@@ -1,4 +1,6 @@
 import type { StoreProduct } from '../types/store-product';
+import { getSinglePriceIncVat } from '../utils/pricing';
+import { getProductPriceRangeMap } from './pricing';
 import { getStoreProducts } from './store-products';
 
 function cleanCdata(text: string): string {
@@ -65,6 +67,7 @@ export function generateGoogleMerchantXml(products: StoreProduct[], baseUrl: str
     .filter((product) => {
       // Exclude products without slugs, unpublished, or with no price
       if (!product.slug || !product.name) return false;
+      if (product.base_price_range) return product.base_price_range.single > 0;
       const rawPrice = product.prices?.price || product.prices?.regular_price;
       const parsed = parseInt(rawPrice || '0', 10);
       return parsed > 0;
@@ -77,14 +80,16 @@ export function generateGoogleMerchantXml(products: StoreProduct[], baseUrl: str
       const link = `${cleanBaseUrl}/product/${product.slug}`;
       const availability = product.is_in_stock ? 'in_stock' : 'out_of_stock';
 
-      // Price calculation
+      // The site charges from the no-customisation price table, so publish that price. The WooCommerce
+      // regular / sale prices are only a fallback for products without one.
+      const tablePrice = product.base_price_range ? `${getSinglePriceIncVat(product.base_price_range).toFixed(2)} GBP` : null;
       const minorUnit = product.prices?.currency_minor_unit ?? 2;
       const regularFormatted = formatGmcPrice(product.prices?.regular_price, minorUnit);
       const currentFormatted = formatGmcPrice(product.prices?.price, minorUnit);
       const saleFormatted = formatGmcPrice(product.prices?.sale_price, minorUnit);
 
-      const price = regularFormatted || currentFormatted || '1.00 GBP';
-      const hasSale = product.on_sale && saleFormatted && regularFormatted && saleFormatted !== regularFormatted;
+      const price = tablePrice || regularFormatted || currentFormatted || '1.00 GBP';
+      const hasSale = !tablePrice && product.on_sale && saleFormatted && regularFormatted && saleFormatted !== regularFormatted;
 
       // Primary and additional images
       const images = (product.images || []).map((img) => img.src).filter(Boolean);
@@ -135,11 +140,15 @@ ${itemsXml}
  */
 export async function getAllStoreProductsForFeed(): Promise<StoreProduct[]> {
   try {
-    const first = await getStoreProducts({ perPage: 100, page: 1 });
+    const [first, priceRanges] = await Promise.all([
+      getStoreProducts({ perPage: 100, page: 1 }),
+      getProductPriceRangeMap(),
+    ]);
+    const withPriceRange = (p: StoreProduct): StoreProduct => ({ ...p, base_price_range: priceRanges[p.id] });
     const totalPages = Math.max(first.totalPages || 1, 1);
 
     if (totalPages <= 1) {
-      return first.products || [];
+      return (first.products || []).map(withPriceRange);
     }
 
     const restPromises = [];
@@ -158,7 +167,7 @@ export async function getAllStoreProductsForFeed(): Promise<StoreProduct[]> {
     const unique = new Map<number, StoreProduct>();
     for (const p of all) {
       if (p.id && !unique.has(p.id)) {
-        unique.set(p.id, p);
+        unique.set(p.id, withPriceRange(p));
       }
     }
     return Array.from(unique.values());

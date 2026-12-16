@@ -4,7 +4,9 @@ import { createContext, useContext, useState, useCallback, useMemo, useEffect, u
 import type { LogoCustomization } from '@/features/products/types/store-product';
 import type { StoreProduct, PriceTier } from '@/features/products/types/store-product';
 import { calculateShipping } from '@/features/products/utils/shipping';
-import { VAT_RATE, calculateProductPrice, CUSTOMIZATION_MIN_QTY, getCornerEdgesPricing, BRANDING_SETUP_FEE } from '@/features/products/utils/pricing';
+import { calculateOrderVat } from '@/features/checkout/utils/woo-order-lines';
+import { getCurrentPrices, type CurrentPrices } from '../services/cart-prices';
+import { calculateProductPrice, CUSTOMIZATION_MIN_QTY, getCornerEdgesPricing, isUvOnlyProduct, BRANDING_SETUP_FEE } from '@/features/products/utils/pricing';
 import * as idb from '@/lib/idb';
 import toast from 'react-hot-toast';
 import { getCloudCart, saveCloudCart, clearCloudCart } from '@/features/cart/services/cart-sync';
@@ -97,6 +99,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [currentPrices, setCurrentPrices] = useState<Record<string, CurrentPrices>>({});
+  const requestedPricesRef = useRef(new Set<string>());
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -163,6 +167,23 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         clearTimeout(syncTimeoutRef.current);
       }
     };
+  }, [items, hydrated]);
+
+  // Stored baskets carry the prices from when items were added, and re-added saved baskets have no
+  // quantity breaks. Load current prices so the basket always agrees with the checkout quote.
+  useEffect(() => {
+    if (!hydrated) return;
+    const requested = requestedPricesRef.current;
+    const ids = [...new Set(items.map((i) => i.productId))].filter((id) => id && !requested.has(id));
+    if (!ids.length) return;
+
+    ids.forEach((id) => requested.add(id));
+    getCurrentPrices(ids)
+      .then((prices) => setCurrentPrices((prev) => ({ ...prev, ...prices })))
+      .catch((err) => {
+        console.warn('Failed to refresh basket prices:', err);
+        ids.forEach((id) => requested.delete(id));
+      });
   }, [items, hydrated]);
 
   const openCart = useCallback(() => setIsOpen(true), []);
@@ -269,7 +290,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const pricedItems = useMemo<PricedItem[]>(() => {
     const seenCustomGroups = new Set<string>();
 
-    return items.map(item => {
+    return items.map(storedItem => {
+      const item: CartItem = { ...storedItem, ...currentPrices[storedItem.productId] };
       const groupQuantity = item.colourGroupId
         ? items.filter(i => (i.colourGroupId ?? i.key) === (item.colourGroupId ?? item.key)).reduce((sum, i) => sum + i.quantity, 0)
         : item.quantity;
@@ -285,7 +307,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
           basePrice: item.basePrice,
           tiers: item.priceTiers ?? [],
           customizationEnabled,
-          blockingType: item.customization?.choice,
+          // These products are UV print only; checkout applies the same rule.
+          blockingType: isUvOnlyProduct(item as Pick<StoreProduct, 'name' | 'slug' | 'sku'>) ? 'UV Print' : item.customization?.choice,
           cornerEdges: item.customization?.cornerEdges,
           cornerEdgePrice: item.customization?.cornerEdges && item.customization.cornerEdges !== 'None' ? getCornerEdgesPricing(item as any).pricePerPair : 0,
           isGifts: item.isGifts ?? false,
@@ -301,7 +324,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const roundedUnitPrice = Number(unitPrice.toFixed(2));
-      const lineTotal = Number((roundedUnitPrice * item.quantity + setupFee).toFixed(2));
+      // Multiply the exact unit price, as the product page and checkout quote do.
+      const lineTotal = Number((unitPrice * item.quantity + setupFee).toFixed(2));
 
       return {
         ...item,
@@ -311,7 +335,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         groupQuantity
       };
     });
-  }, [items]);
+  }, [items, currentPrices]);
 
   const itemCount = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
   const subtotal = useMemo(
@@ -320,7 +344,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const { cost: shippingCost, label: shippingLabel } = useMemo(() => {
-    const shippingItems = items.map((item) => ({
+    const shippingItems = pricedItems.map((item) => ({
       product: {
         categories: (item.categorySlugs ?? []).map((slug) => ({
           id: 0,
@@ -333,11 +357,11 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     }));
     const result = calculateShipping(shippingItems);
     return { ...result, cost: Number(result.cost.toFixed(2)) };
-  }, [items]);
+  }, [pricedItems]);
 
   const vatCost = useMemo(
-    () => Number(((subtotal + shippingCost) * VAT_RATE).toFixed(2)),
-    [subtotal, shippingCost],
+    () => calculateOrderVat(pricedItems, shippingCost),
+    [pricedItems, shippingCost],
   );
   const total = Number((subtotal + shippingCost + vatCost).toFixed(2));
 

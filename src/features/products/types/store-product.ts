@@ -61,7 +61,7 @@ export type StoreProduct = {
   is_in_stock: boolean;
   average_rating: string;
   review_count: number;
-  lowest_price?: number;
+  base_price_range?: BasePriceRange;
 };
 
 export type StoreCategory = {
@@ -111,6 +111,16 @@ export const FILTER_TAXONOMY_MAP = {
 export const MATCH_ALL_TAXONOMIES: ReadonlySet<string> = new Set(["pa_features"]);
 
 export type FilterParamKey = keyof typeof FILTER_TAXONOMY_MAP;
+
+/** Ex-VAT unit prices without customisation, as shown on listing cards (bulk first, then single). */
+export type BasePriceRange = {
+  /** Unit price at the largest quantity threshold. */
+  bulk: number;
+  /** That largest quantity threshold. */
+  bulkQuantity: number;
+  /** Unit price at the smallest quantity threshold. */
+  single: number;
+};
 
 export type PriceTier = {
   min: number;

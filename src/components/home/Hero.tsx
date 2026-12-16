@@ -67,7 +67,7 @@ const EMBLA_OPTIONS = { loop: true, watchDrag: true, duration: 45 };
 
 export const Hero = () => {
   const [plugins] = useState(() => [
-    Autoplay({ delay: 3000, stopOnInteraction: false, stopOnMouseEnter: true }),
+    Autoplay({ delay: 5000, stopOnInteraction: false, stopOnMouseEnter: true }),
   ]);
   const [emblaRef, emblaApi] = useEmblaCarousel(EMBLA_OPTIONS, plugins);
   const [selectedIndex, setSelectedIndex] = useState(0);

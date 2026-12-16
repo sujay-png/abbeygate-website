@@ -1262,12 +1262,12 @@ export const PRODUCT_SEO: Record<string, ProductSeoEntry> = {
   },
   "lewes-a6-notebook-feint-ruled-red": {
     "title": "Red A6 Notebook, Lewes, Feint Ruled | Abbeygate Business",
-    "description": "Top selling A6 notebook in Red with a classic soft feel cover and Smyth sewn sections for strength and durability. Customise with your brand logo.",
+    "description": "Top selling A6 notebook in Red with a contemporary, vibrant faux leather cover and Smyth sewn sections for strength and durability. Customise with your brand logo.",
     "h1": "Lewes A6 Notebook, Feint Ruled, Red"
   },
   "lewes-smoothgrain-a6-notebook-feint-ruled-red": {
     "title": "Red A6 Notebook, Lewes, Feint Ruled | Abbeygate Business",
-    "description": "Top selling A6 notebook in Red with a classic soft feel cover and Smyth sewn sections for strength and durability. Customise with your brand logo.",
+    "description": "Top selling A6 notebook in Red with a contemporary, vibrant faux leather cover and Smyth sewn sections for strength and durability. Customise with your brand logo.",
     "h1": "Lewes A6 Notebook, Feint Ruled, Red"
   },
   "lewes-pocket-week-to-view-black": {

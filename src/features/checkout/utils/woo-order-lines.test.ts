@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildWooOrderLineItems } from './woo-order-lines';
+import { buildWooOrderLineItems, calculateOrderVat } from './woo-order-lines';
 import type { CheckoutQuoteLine } from '../types/quote';
 
 const sampleLines: CheckoutQuoteLine[] = [
@@ -57,5 +57,15 @@ describe('buildWooOrderLineItems', () => {
     const result = buildWooOrderLineItems(sampleLines, 50);
     expect(result.map((r) => r.subtotal)).toEqual(['14.58', '14.58']);
     expect(result.map((r) => r.total)).toEqual(['0.00', '0.00']);
+  });
+});
+
+describe('calculateOrderVat', () => {
+  it('rounds per line like WooCommerce (order 6550: 2 x £14.58 carried £5.84 VAT, not £5.83)', () => {
+    expect(calculateOrderVat([{ lineTotal: 14.58 }, { lineTotal: 14.58 }], 0)).toBe(5.84);
+  });
+
+  it('includes shipping and takes the discount off first', () => {
+    expect(calculateOrderVat([{ lineTotal: 100 }], 15.75, 10)).toBe(21.15);
   });
 });

@@ -4,17 +4,17 @@ import { Button } from "../ui/Button";
 import { ArrowIcon } from "../ui/ArrowIcon";
 import { ProductScroller } from "./ProductScroller";
 import { getFeaturedStoreProducts } from "@/features/products/services/store-products";
-import { getProductLowestPriceMap } from "@/features/products/services/pricing";
-import { getProductBaseAmount, stripHtml } from "@/features/products/utils/product-helpers";
+import { getProductPriceRangeMap } from "@/features/products/services/pricing";
+import { getListingPrices, stripHtml } from "@/features/products/utils/product-helpers";
 
 export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: string }) => {
   let products: Awaited<ReturnType<typeof getFeaturedStoreProducts>> = [];
-  let priceMap: Record<number, number> = {};
 
   try {
     products = await getFeaturedStoreProducts(6);
     if (products.length > 0) {
-      priceMap = await getProductLowestPriceMap(products.map((p) => p.id));
+      const priceRanges = await getProductPriceRangeMap();
+      products = products.map((p) => ({ ...p, base_price_range: priceRanges[p.id] }));
     }
   } catch {
     // Fallback to empty if API unavailable
@@ -48,8 +48,8 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
                 <ProductCard
                   title={product.name}
                   description={stripHtml(product.short_description)}
-                  baseAmount={getProductBaseAmount(product)}
-                  minAmount={priceMap[product.id] || product.lowest_price}
+                  baseAmount={getListingPrices(product).amount}
+                  minAmount={getListingPrices(product).minAmount}
                   imageUrl={product.images[0]?.thumbnail || product.images[0]?.src}
                   href={`/product/${product.slug}`}
                 />

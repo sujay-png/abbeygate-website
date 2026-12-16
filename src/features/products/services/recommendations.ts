@@ -1,5 +1,5 @@
 import { getAllStoreProducts, getRestProductMeta } from './store-products';
-import { getProductLowestPriceMap } from './pricing';
+import { getProductPriceRangeMap } from './pricing';
 import { getRecommendedProducts } from '../utils/recommendations';
 import type { StoreProduct } from '../types/store-product';
 
@@ -70,9 +70,9 @@ export async function getRecommendedProductsForProduct({
 
   if (!selected.length) return [];
 
-  const priceMap = await getProductLowestPriceMap(selected.map((p) => p.id));
+  const priceRanges = await getProductPriceRangeMap();
   return selected.map((p) => ({
     ...p,
-    lowest_price: priceMap[p.id] || p.lowest_price,
+    base_price_range: priceRanges[p.id] ?? p.base_price_range,
   }));
 }

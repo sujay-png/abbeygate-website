@@ -1,7 +1,7 @@
 import { Container } from "@/components/ui/Container";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { getRecommendedProductsForProduct } from "@/features/products/services/recommendations";
-import { getProductBaseAmount, stripHtml } from "@/features/products/utils/product-helpers";
+import { getListingPrices, stripHtml } from "@/features/products/utils/product-helpers";
 import type { StoreProduct } from "@/features/products/types/store-product";
 
 export const RelatedProducts = async ({
@@ -54,8 +54,8 @@ export const RelatedProducts = async ({
                 <ProductCard
                   title={product.name}
                   description={stripHtml(product.short_description)}
-                  baseAmount={getProductBaseAmount(product)}
-                  minAmount={product.lowest_price}
+                  baseAmount={getListingPrices(product).amount}
+                  minAmount={getListingPrices(product).minAmount}
                   imageUrl={product.images[0]?.thumbnail || product.images[0]?.src}
                   href={`/product/${product.slug}`}
                   compact={true}

@@ -4,12 +4,55 @@ import { headers } from 'next/headers';
 import { authRateLimit } from '@/lib/rate-limit';
 import { getWooStoreUrl } from '@/lib/woocommerce/config';
 import { sanitizeUserError } from '@/lib/error-sanitizer';
+import { woocommerceApi } from '@/lib/woocommerce/client';
+import { linkPendingOrders, savePendingOrderLink } from '@/features/checkout/services/link-guest-order';
+import { createSession } from '../utils/session';
 
 export type ResetPasswordState = {
   success: boolean;
   message: string;
   error?: string;
+  /** Reset request: the guest order will be linked after the reset. Reset: it was linked and the customer is signed in. */
+  orderSaved?: boolean;
 };
+
+type HeadlessUser = { id: number; email: string; roles: string[] };
+
+async function authenticate(username: string, password: string): Promise<HeadlessUser | null> {
+  const response = await fetch(`${getWooStoreUrl()}/wp-json/headless/v1/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-headless-secret': process.env.WP_HEADLESS_SECRET || '',
+    },
+    body: JSON.stringify({ username, password }),
+    cache: 'no-store',
+  });
+  const data = await response.json().catch(() => null);
+  return response.ok && data?.success ? data.user : null;
+}
+
+/**
+ * After a reset requested from an order confirmation page: link the waiting guest order and sign
+ * the customer in. Never throws, because the password itself has already been changed.
+ */
+async function finishOrderReset(login: string, password: string): Promise<boolean> {
+  try {
+    let user = await authenticate(login, password);
+    if (!user && /^\d+$/.test(login)) {
+      // WooCommerce reset links can identify the customer by ID, which the login endpoint does not accept.
+      const customer = await woocommerceApi.request<{ email: string }>(`customers/${login}`, { revalidate: false });
+      user = await authenticate(customer.email, password);
+    }
+    if (!user || (await linkPendingOrders(Number(user.id), user.email)) === 0) return false;
+
+    await createSession(user.id, user.email, user.roles);
+    return true;
+  } catch (error) {
+    console.error('Failed to link order after password reset:', error);
+    return false;
+  }
+}
 
 export async function resetCustomerPassword(
   prevState: ResetPasswordState | null,
@@ -68,6 +111,14 @@ export async function resetCustomerPassword(
       throw new Error(data.message || 'Failed to reset password.');
     }
 
+    if (await finishOrderReset(login, password)) {
+      return {
+        success: true,
+        message: 'Your new password is set, you are logged in, and your order has been saved to your account.',
+        orderSaved: true,
+      };
+    }
+
     return {
       success: true,
       message: 'Password successfully updated! You can now log in.',
@@ -102,6 +153,18 @@ export async function requestPasswordReset(
       return { success: false, message: 'Please enter your email address.' };
     }
 
+    // Sent by the order confirmation page only. Saved before the email goes out so it is ready when the link is opened.
+    const field = (name: string) => {
+      const value = formData.get(name);
+      return typeof value === 'string' && value ? value : undefined;
+    };
+    const orderSaved = await savePendingOrderLink(email, {
+      orderId: field('orderId'),
+      orderKey: field('orderKey'),
+      stripeIntentId: field('stripeIntentId'),
+      stripeClientSecret: field('stripeClientSecret'),
+    });
+
     const storeUrl = getWooStoreUrl();
     
     const response = await fetch(`${storeUrl}/wp-json/headless/v1/lost-password`, {
@@ -123,6 +186,7 @@ export async function requestPasswordReset(
     return {
       success: true,
       message: 'If an account exists with that email, a password reset link has been sent.',
+      orderSaved,
     };
   } catch (error: unknown) {
     console.error('Password reset request error:', error);

@@ -1,4 +1,4 @@
-import type { StoreProduct, PriceTier } from "../types/store-product";
+import type { BasePriceRange, StoreProduct, PriceTier } from "../types/store-product";
 
 export const LOGO_CUSTOMIZATION_FEE = 0.52;
 export const BRANDING_SETUP_FEE = 48;
@@ -223,6 +223,22 @@ export function parsePriceTiersFromMeta(
   }
 }
 
+/**
+ * Listing-page price range: the no-customisation unit price at the largest and smallest quantity
+ * thresholds. Uses the same tiers as the product page so the two always agree.
+ */
+export function getBasePriceRange(tiers: PriceTier[], basePrice: number): BasePriceRange | null {
+  if (!tiers.length) return basePrice > 0 ? { bulk: basePrice, bulkQuantity: 1, single: basePrice } : null;
+  const unbranded = (tier: PriceTier) => tier.noCustomisationPrice ?? tier.price;
+  const bulkTier = tiers[tiers.length - 1];
+  return { bulk: unbranded(bulkTier), bulkQuantity: bulkTier.min, single: unbranded(tiers[0]) };
+}
+
+/** Inc-VAT price of one unit without customisation: the price to publish to Google. */
+export function getSinglePriceIncVat(range: BasePriceRange): number {
+  return Number((range.single * (1 + VAT_RATE)).toFixed(2));
+}
+
 /** Get unit price from B2B tier table for a given quantity. */
 export function getTierUnitPrice(
   quantity: number,
@@ -300,8 +316,10 @@ export function calculateProductPrice(
     isGifts,
   } = input;
 
-  const isUvPrint = Boolean(customizationEnabled && blockingType && blockingType.toLowerCase() === 'uv print');
-  const isNoCustomization = !isGifts && !customizationEnabled && !isUvPrint;
+  // Gifts cannot be customised online, so they always get the no-customisation price.
+  const isCustomised = customizationEnabled && !isGifts;
+  const isUvPrint = Boolean(isCustomised && blockingType && blockingType.toLowerCase() === 'uv print');
+  const isNoCustomization = !isCustomised;
 
   let unitPrice = tiers.length
     ? getTierUnitPrice(quantity, tiers, basePrice, isUvPrint, isNoCustomization)
@@ -319,7 +337,7 @@ export function calculateProductPrice(
     // UV price from the tiers already includes logo customization.
     customizationFee = 0;
     extraBlockingFee = 0;
-  } else if (!isGifts && customizationEnabled && blockingType) {
+  } else if (isCustomised && blockingType) {
     customizationFee =
       LOGO_BLOCKING_PRICES[blockingType.toLowerCase()] ?? LOGO_CUSTOMIZATION_FEE;
     extraBlockingFee = Math.max(0, customizationFee - LOGO_CUSTOMIZATION_FEE);
