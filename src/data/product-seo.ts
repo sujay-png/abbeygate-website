@@ -225,15 +225,15 @@ export const PRODUCT_SEO: Record<string, ProductSeoEntry> = {
     "description": "Pocket sized, Week to View 2027 diary in a Green two-tone Horizon faux leather cover. From our Dorchester Collection. Customise with your brand logo.",
     "h1": "Dorchester Horizon Pocket 2027 Diary, Week to View, Green- Green"
   },
-  "dorchester-horizon-quarto-desk-dairy-week-to-view-black-royal-blue": {
+  "dorchester-horizon-quarto-desk-diary-week-to-view-black-royal-blue": {
     "title": "Black-Royal Blue Horizon Quarto Desk 2027 Diary, Dorchester, Week to View | Abbeygate Business",
     "description": "Quarto Week to View 2027 diary in a Black &amp; Royal Blue two-tone Horizon faux leather cover. From our Dorchester Collection. Customise with your brand logo.",
-    "h1": "Dorchester Horizon Quarto Desk Dairy, Week to View, Black-Royal Blue"
+    "h1": "Dorchester Horizon Quarto Desk 2027 Diary, Week to View, Black-Royal Blue"
   },
-  "dorchester-horizon-quarto-desk-dairy-week-to-view-black-yellow": {
+  "dorchester-horizon-quarto-desk-diary-week-to-view-black-yellow": {
     "title": "Black-Yellow Horizon Quarto Desk 2027 Diary, Dorchester, Week to View | Abbeygate Business",
     "description": "Quarto Week to View 2027 diary in a Black &amp; Yellow two-tone Horizon faux leather cover. From our Dorchester Collection. Customise with your brand logo.",
-    "h1": "Dorchester Horizon Quarto Desk Dairy, Week to View, Black-Yellow"
+    "h1": "Dorchester Horizon Quarto Desk 2027 Diary, Week to View, Black-Yellow"
   },
   "dorchester-horizon-quarto-desk-diary-week-to-view-black-black": {
     "title": "Black-Black Horizon Quarto Desk 2027 Diary, Dorchester, Week to View | Abbeygate Business",
@@ -425,7 +425,7 @@ export const PRODUCT_SEO: Record<string, ProductSeoEntry> = {
     "description": "A5 notebook with a Blue faux leather cover. From our Dorchester Collection. Customise with your brand logo.",
     "h1": "Dorchester A5 Notebook, Feint Ruled, Blue"
   },
-  "dorchester-a5-notebook-feint-ruled-green": {
+  "dorchester-a5-notebook-feint-ruled-grey": {
     "title": "Grey A5 Notebook, Dorchester, Feint Ruled | Abbeygate Business",
     "description": "A5 notebook with a Grey faux leather cover. From our Dorchester Collection. Customise with your brand logo.",
     "h1": "Dorchester A5 Notebook, Feint Ruled, Grey"
@@ -1345,7 +1345,7 @@ export const PRODUCT_SEO: Record<string, ProductSeoEntry> = {
     "description": "A5 notebook with a sage green Recycled rPET Ocean Clean cover. Made from reclaimed ocean and general waste plastic. Customise with your brand logo.",
     "h1": "Ocean Clean Eco A5 Notebook, Sage Green"
   },
-  "open-media-2-in-gallery-view-dorchester-a5-notebook-feint-ruled-tan": {
+  "dorchester-a5-notebook-feint-ruled-violet": {
     "title": "Violet A5 Notebook, Dorchester, Feint Ruled | Abbeygate Business",
     "description": "A5 notebook with a Violet faux leather cover. From our Dorchester Collection. Customise with your brand logo.",
     "h1": "Dorchester A5 Notebook, Feint Ruled, Violet"

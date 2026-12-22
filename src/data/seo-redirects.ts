@@ -237,7 +237,12 @@ export const SEO_REDIRECTS: SeoRedirect[] = [
   },
   {
     "source": "/product/dorchester-newhide-a5-notebook-feint-ruled-green",
-    "destination": "/product/dorchester-a5-notebook-feint-ruled-green",
+    "destination": "/product/dorchester-a5-notebook-feint-ruled-grey",
+    "permanent": true
+  },
+  {
+    "source": "/product/dorchester-a5-notebook-feint-ruled-green",
+    "destination": "/product/dorchester-a5-notebook-feint-ruled-grey",
     "permanent": true
   },
   {
@@ -622,7 +627,22 @@ export const SEO_REDIRECTS: SeoRedirect[] = [
   },
   {
     "source": "/product/open-media-2-in-gallery-view-dorchester-newhide-a5-notebook-feint-ruled-tan",
-    "destination": "/product/open-media-2-in-gallery-view-dorchester-a5-notebook-feint-ruled-tan",
+    "destination": "/product/dorchester-a5-notebook-feint-ruled-violet",
+    "permanent": true
+  },
+  {
+    "source": "/product/open-media-2-in-gallery-view-dorchester-a5-notebook-feint-ruled-tan",
+    "destination": "/product/dorchester-a5-notebook-feint-ruled-violet",
+    "permanent": true
+  },
+  {
+    "source": "/product/dorchester-horizon-quarto-desk-dairy-week-to-view-black-yellow",
+    "destination": "/product/dorchester-horizon-quarto-desk-diary-week-to-view-black-yellow",
+    "permanent": true
+  },
+  {
+    "source": "/product/dorchester-horizon-quarto-desk-dairy-week-to-view-black-royal-blue",
+    "destination": "/product/dorchester-horizon-quarto-desk-diary-week-to-view-black-royal-blue",
     "permanent": true
   },
   {
