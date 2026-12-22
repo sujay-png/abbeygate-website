@@ -8,6 +8,28 @@ import { seoConfig, SITE_URL as BASE_URL } from '@/lib/seo';
 /** Revalidate the sitemap once per hour to balance freshness with fast bot responses. */
 export const revalidate = 3600;
 
+/**
+ * Live category routes kept out of sitemap.xml to focus crawl budget on populated,
+ * canonical pages:
+ * - Empty categories hidden from navigation until products are added (AT-0334)
+ * - Categories removed from main navigation (faux leather)
+ * - Duplicate /all hub aliases (/collection and /collection/custom-gifts are canonical)
+ */
+const EXCLUDED_SITEMAP_PATHS = new Set<string>([
+  '/collection/custom-gifts/document-wallets',
+  '/collection/custom-gifts/zipped-travel-wallets',
+  '/collection/custom-gifts/cosmetic-bags',
+  '/collection/custom-gifts/wash-bags',
+  '/collection/custom-gifts/bill-holder',
+  '/collection/custom-gifts/menu-holders',
+  '/collection/custom-gifts/coasters',
+  '/collection/custom-gifts/pens',
+  '/collection/diaries/faux-leather-diaries',
+  '/collection/notebooks/faux-leather-notebooks',
+  '/collection/all',
+  '/collection/custom-gifts/all',
+]);
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const redirectedSources = new Set(SEO_REDIRECTS.map((r) => r.source));
 
@@ -18,10 +40,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${BASE_URL}${path === '/' ? '' : path}`,
     }));
 
-  // 2. Canonical category pages from route configuration (exclude 301-redirected legacy paths)
+  // 2. Canonical category pages from route configuration (exclude 301-redirected and low-value paths)
   new Set(CATEGORY_ROUTES.map((route) => route.path))
     .forEach((path) => {
-      if (!redirectedSources.has(path)) {
+      if (!redirectedSources.has(path) && !EXCLUDED_SITEMAP_PATHS.has(path)) {
         sitemap.push({
           url: `${BASE_URL}${path}`,
         });

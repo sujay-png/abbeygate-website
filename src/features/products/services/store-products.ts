@@ -150,7 +150,7 @@ export async function getAllStoreProductsByCategory(
     return [...(first.products || []), ...restProducts];
   } catch (error) {
     console.error(`Failed to fetch category products for ${categoryId}:`, error);
-    return [];
+    throw error;
   }
 }
 

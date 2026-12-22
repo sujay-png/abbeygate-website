@@ -54,9 +54,9 @@ export async function loadCategoryPageData(path: string) {
     
   } catch (error) {
     console.error(`Failed to load products for category ${route.categoryId}:`, error);
-    allProducts = [];
-    filterAttributes = [];
-    attributeTerms = {};
+    // Re-throw so Next.js ISR keeps serving the last-good cached page instead of
+    // caching an empty 200 OK category response when the backend API fails.
+    throw error;
   }
 
   const wooCategory = await categoryPromise;

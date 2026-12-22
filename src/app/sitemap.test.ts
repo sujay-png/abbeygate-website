@@ -67,4 +67,43 @@ describe('sitemap', () => {
     const blogPostEntry = entries.find((e) => e.url.includes('/blog/'));
     expect(blogPostEntry).toBeUndefined();
   });
+
+  it('excludes empty hidden categories, removed faux leather categories, and duplicate /all hubs', async () => {
+    vi.mocked(getSitemapProducts).mockResolvedValue([]);
+    vi.mocked(getBlogPosts).mockResolvedValue([]);
+
+    const entries = await sitemap();
+    const paths = new Set(entries.map((e) => new URL(e.url).pathname));
+
+    const excludedPaths = [
+      '/collection/custom-gifts/document-wallets',
+      '/collection/custom-gifts/zipped-travel-wallets',
+      '/collection/custom-gifts/cosmetic-bags',
+      '/collection/custom-gifts/wash-bags',
+      '/collection/custom-gifts/bill-holder',
+      '/collection/custom-gifts/menu-holders',
+      '/collection/custom-gifts/coasters',
+      '/collection/custom-gifts/pens',
+      '/collection/diaries/faux-leather-diaries',
+      '/collection/notebooks/faux-leather-notebooks',
+      '/collection/all',
+      '/collection/custom-gifts/all',
+    ];
+
+    for (const path of excludedPaths) {
+      expect(paths.has(path)).toBe(false);
+    }
+
+    const keptPaths = [
+      '/collection',
+      '/collection/diaries',
+      '/collection/notebooks',
+      '/collection/custom-gifts',
+      '/collection/best-sellers',
+    ];
+
+    for (const path of keptPaths) {
+      expect(paths.has(path)).toBe(true);
+    }
+  });
 });
