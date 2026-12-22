@@ -76,8 +76,8 @@ const NAV_ITEMS: NavItem[] = [
           links: [
             { id: 'card-holders', label: 'Card Holders', href: '/collection/custom-gifts/card-holders' },
             { id: 'keyrings', label: 'Keyrings', href: '/collection/custom-gifts/keyrings' },
-            { id: 'pocket-wallets', label: 'Pocket Wallets', href: '/collection/custom-gifts/pocket-wallets' },
-            // Hidden until products are added (AT-0334):
+            // Hidden until products are added (AT-0334 / category does not exist in WooCommerce yet):
+            // { id: 'pocket-wallets', label: 'Pocket Wallets', href: '/collection/custom-gifts/pocket-wallets' },
             // { id: 'pens', label: 'Pens', href: '/collection/custom-gifts/pens' },
           ],
         },

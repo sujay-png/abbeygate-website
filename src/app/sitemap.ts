@@ -16,6 +16,7 @@ export const revalidate = 3600;
  * - Duplicate /all hub aliases (/collection and /collection/custom-gifts are canonical)
  */
 const EXCLUDED_SITEMAP_PATHS = new Set<string>([
+  '/collection/custom-gifts/pocket-wallets',
   '/collection/custom-gifts/document-wallets',
   '/collection/custom-gifts/zipped-travel-wallets',
   '/collection/custom-gifts/cosmetic-bags',

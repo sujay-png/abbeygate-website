@@ -76,6 +76,7 @@ describe('sitemap', () => {
     const paths = new Set(entries.map((e) => new URL(e.url).pathname));
 
     const excludedPaths = [
+      '/collection/custom-gifts/pocket-wallets',
       '/collection/custom-gifts/document-wallets',
       '/collection/custom-gifts/zipped-travel-wallets',
       '/collection/custom-gifts/cosmetic-bags',
