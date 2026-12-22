@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { getStoreCategories } from '@/features/products/services/store-products';
+import { getAllStoreProductsByCategory, getStoreCategories } from '@/features/products/services/store-products';
 
 /**
  * Public origin of the storefront. Canonicals, sitemap, robots, OG images and JSON-LD all derive
@@ -176,6 +176,8 @@ export async function generateCategoryMetadata(basePath: string, slug?: string[]
   
   const path = slug?.length ? `${basePath}/${slug.join('/')}` : basePath;
 
+  let noindex = false;
+
   try {
     const { getCategoryRoute } = await import('@/data/category-routes');
     const route = getCategoryRoute(path);
@@ -184,6 +186,25 @@ export async function generateCategoryMetadata(basePath: string, slug?: string[]
       title = route.seoTitle || (route.title.includes('Abbeygate') ? route.title : `${route.title} | Abbeygate Business`);
       if (route.seoDescription || route.description) {
         description = route.seoDescription || route.description || description;
+      }
+
+      // Mark genuinely empty category pages as noindex, follow so Google stops flagging them
+      // as Soft 404s. Errors fall through cleanly and keep pages indexable.
+      try {
+        let products = await getAllStoreProductsByCategory(route.categoryId);
+        if (products.length === 0 && route.fallbackExcludeCategoryIds) {
+          const { parentCategoryId, excludeCategoryIds } = route.fallbackExcludeCategoryIds;
+          const excludeSet = new Set(excludeCategoryIds);
+          const parentProducts = await getAllStoreProductsByCategory(parentCategoryId);
+          products = parentProducts.filter(
+            (p) => !p.categories?.some((c) => excludeSet.has(c.id)),
+          );
+        }
+        if (products.length === 0) {
+          noindex = true;
+        }
+      } catch {
+        // Keep indexable on transient API errors so populated categories are never de-indexed.
       }
     } else if (slug?.length) {
       const pathSlug = slug[slug.length - 1];
@@ -199,5 +220,5 @@ export async function generateCategoryMetadata(basePath: string, slug?: string[]
   }
 
   // Use the central helper to ensure canonicals, OG, and robots are properly attached!
-  return getSEOMetadata(path, { title, description });
+  return getSEOMetadata(path, { title, description, noindex });
 }

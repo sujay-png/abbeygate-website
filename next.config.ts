@@ -74,6 +74,23 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // Prevent Vercel preview/staging hostnames (e.g. *.vercel.app) from being indexed or
+        // competing with abbeygate-business.com as the Google-selected canonical URL.
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: ".*\\.vercel\\.app",
+          },
+        ],
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
+          },
+        ],
+      },
     ];
   },
   async redirects() {
