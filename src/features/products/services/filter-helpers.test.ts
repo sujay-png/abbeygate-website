@@ -441,3 +441,49 @@ describe('Features attribute', () => {
     expect(matches.map((p) => p.id)).toEqual([1]);
   });
 });
+
+describe('Product Type filter (AT-0366)', () => {
+  it('excludes overlapping/promotional categories (Desk Diaries, Deluxe, Best Sellers, Custom Gifts)', async () => {
+    const richmondDeskDiary = createMockProduct({
+      id: 1048,
+      name: 'Richmond Quarto Desk 2027 Diary, Week to View, Black',
+      categories: [
+        { id: 18, name: 'Diaries', slug: 'diaries', link: '' },
+        { id: 165, name: 'Desk Diaries', slug: 'desk-diaries', link: '' },
+        { id: 208, name: 'Deluxe', slug: 'deluxe', link: '' },
+        { id: 159, name: 'Best Sellers', slug: 'collection-best-sellers', link: '' },
+        { id: 53, name: 'Richmond Collection', slug: 'richmond-collection', link: '' },
+      ],
+    });
+    const richmondNotebook = createMockProduct({
+      id: 1288,
+      name: 'Richmond A5 Notebook, Feint Ruled, Black',
+      categories: [
+        { id: 17, name: 'Notebooks', slug: 'notebooks', link: '' },
+        { id: 53, name: 'Richmond Collection', slug: 'richmond-collection', link: '' },
+      ],
+    });
+    const giftCardHolder = createMockProduct({
+      id: 3618,
+      name: 'Dorchester Multi Purpose Card Holder, Black',
+      categories: [
+        { id: 176, name: 'Custom Gifts', slug: 'custom-gifts', link: '' },
+        { id: 178, name: 'Card Holders', slug: 'card-holders', link: '' },
+      ],
+    });
+
+    const { filterAttributes, attributeTerms } = await getFilterDataForProducts([
+      richmondDeskDiary,
+      richmondNotebook,
+      giftCardHolder,
+    ]);
+
+    const ptAttr = filterAttributes.find((a) => a.taxonomy === 'pa_product-type');
+    expect(ptAttr).toBeDefined();
+    expect(attributeTerms[ptAttr!.id].map((t) => t.name)).toEqual([
+      'Diaries',
+      'Notebooks',
+      'Card Holders',
+    ]);
+  });
+});

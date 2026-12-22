@@ -6,6 +6,23 @@ import { getParentColour } from '../utils/color-helpers';
 
 const FILTER_TAXONOMIES = ['pa_collection', 'pa_colour', 'pa_layout', 'pa_size', 'pa_features'];
 
+// Categories excluded from the synthetic "Product Type" filter because they are
+// container/promotional/overlapping subcategories (e.g. Desk Diaries and Deluxe
+// overlap with Diaries; Best Sellers is a promo grouping).
+const EXCLUDED_PRODUCT_TYPE_IDS = new Set([
+  176, // Custom Gifts (parent container)
+  159, // Best Sellers (promotional grouping)
+  165, // Desk Diaries (subcategory overlapping Diaries)
+  208, // Deluxe (edition subcategory overlapping Diaries)
+]);
+const EXCLUDED_PRODUCT_TYPE_SLUGS = new Set([
+  'custom-gifts',
+  'collection-best-sellers',
+  'best-sellers',
+  'desk-diaries',
+  'deluxe',
+]);
+
 /**
  * Start fetching filter attributes + terms. Results are cached per request, so calling this
  * alongside the product fetch lets getFilterDataForProducts reuse the in-flight requests.
@@ -365,7 +382,12 @@ export async function getFilterDataForProducts(rawProducts: StoreProduct[]) {
   // filter all categories, collections, layouts, sizes, and colours.
   const allProducts = rawProducts.map((product) => {
     const productTypeTerms = product.categories
-      .filter((cat) => cat.id !== 176 && !cat.name.toLowerCase().includes('collection')) // Exclude parent and collections
+      .filter(
+        (cat) =>
+          !EXCLUDED_PRODUCT_TYPE_IDS.has(cat.id) &&
+          !EXCLUDED_PRODUCT_TYPE_SLUGS.has(cat.slug.toLowerCase()) &&
+          !cat.name.toLowerCase().includes('collection')
+      )
       .map((cat) => ({ id: cat.id, name: cat.name, slug: cat.slug }));
 
     const collectionTerms = extractCollectionTerms(product);
