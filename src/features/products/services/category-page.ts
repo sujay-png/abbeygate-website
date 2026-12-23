@@ -1,5 +1,5 @@
 import { getCategoryRoute, getFilterConfigForPath } from '@/data/category-routes';
-import { getAllStoreProductsByCategory, getStoreCategoryById } from '../services/store-products';
+import { getRouteProducts, getStoreCategories, getStoreCategoryById } from '../services/store-products';
 import type { StoreAttribute, StoreAttributeTerm, StoreProduct } from '../types/store-product';
 import { getFilterDataForProducts, preloadFilterAttributes, toListingProduct } from './filter-helpers';
 
@@ -31,21 +31,17 @@ export async function loadCategoryPageData(path: string) {
       : [];
 
   const categoryPromise = (async () => {
+    if (route.categorySlug) {
+      const categories = await getStoreCategories().catch(() => []);
+      return categories.find((c) => c.slug === route.categorySlug) || null;
+    }
     if (categoryIdsToCheck.length === 0) return null;
     const cats = await Promise.all(categoryIdsToCheck.map((id) => getStoreCategoryById(id)));
     return cats.find((c) => c?.description?.trim()) || cats.find(Boolean) || null;
   })();
 
   try {
-    let rawProducts = await getAllStoreProductsByCategory(route.categoryId);
-    if (rawProducts.length === 0 && route.fallbackExcludeCategoryIds) {
-      const { parentCategoryId, excludeCategoryIds } = route.fallbackExcludeCategoryIds;
-      const excludeSet = new Set(excludeCategoryIds);
-      const parentProducts = await getAllStoreProductsByCategory(parentCategoryId);
-      rawProducts = parentProducts.filter(
-        (p) => !p.categories?.some((c) => excludeSet.has(c.id)),
-      );
-    }
+    const rawProducts = await getRouteProducts(route);
     const filterData = await getFilterDataForProducts(rawProducts);
     
     allProducts = filterData.allProducts.map(toListingProduct);
@@ -53,7 +49,7 @@ export async function loadCategoryPageData(path: string) {
     attributeTerms = filterData.attributeTerms;
     
   } catch (error) {
-    console.error(`Failed to load products for category ${route.categoryId}:`, error);
+    console.error(`Failed to load products for ${path}:`, error);
     // Re-throw so Next.js ISR keeps serving the last-good cached page instead of
     // caching an empty 200 OK category response when the backend API fails.
     throw error;

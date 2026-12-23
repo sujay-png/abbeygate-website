@@ -17,6 +17,7 @@ import { Elements, PaymentElement, ExpressCheckoutElement, useStripe, useElement
 import { ImagePreviewModal } from '@/components/ui/ImagePreviewModal';
 import { PolicyModal, type PolicyType } from './PolicyModal';
 import { VAT_RATE } from '@/features/products/utils/pricing';
+import { OUTLET_OFFER } from '@/features/products/utils/outlet';
 import { sanitizeUserError } from '@/lib/error-sanitizer';
 
 const formatPrice = (value: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
@@ -746,6 +747,9 @@ function CheckoutFormContent({
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-5 text-brand-primary-dark">{item.name}</p>
                   <p className="mt-1 text-xs text-brand-grey">Qty {item.quantity}</p>
+                  {item.standardUnitPrice !== undefined && (
+                    <p className="mt-1 text-xs font-semibold text-brand-outlet">Outlet: {OUTLET_OFFER}</p>
+                  )}
                   {item.customization?.enabled && (
                     <div className="mt-2 text-[12px] space-y-1">
                       <p className="font-semibold text-brand-primary-dark mb-1">Custom Logo</p>

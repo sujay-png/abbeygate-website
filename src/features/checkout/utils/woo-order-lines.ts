@@ -1,4 +1,5 @@
 import { VAT_RATE } from '@/features/products/utils/pricing';
+import { OUTLET_OFFER } from '@/features/products/utils/outlet';
 import type { CheckoutQuoteLine } from '../types/quote';
 
 export type WooOrderLineItemPayload = {
@@ -49,6 +50,9 @@ export function calculateOrderVat(
   return netCents.reduce((sum, cents) => sum + Math.round(cents * VAT_RATE), 0) / 100;
 }
 
+/** Shown under the product on the order, in the confirmation email and on the confirmation page. */
+export const OUTLET_ORDER_META = { key: 'Outlet', value: OUTLET_OFFER };
+
 /**
  * Maps checkout quote lines into WooCommerce REST order `line_items`.
  * Always sets explicit `subtotal` (ex-VAT) alongside `total` so WooCommerce does not
@@ -67,8 +71,9 @@ export function buildWooOrderLineItems(
       quantity: line.quantity,
       subtotal: line.lineTotal.toFixed(2),
       total: (netLineCents[index] / 100).toFixed(2),
-      meta_data:
-        line.customization && line.customization.enabled
+      meta_data: [
+        ...(line.outlet ? [OUTLET_ORDER_META] : []),
+        ...(line.customization && line.customization.enabled
           ? [
               { key: 'Custom Logo Choice', value: line.customization.choice || '' },
               ...(line.customization.foilColor
@@ -87,7 +92,8 @@ export function buildWooOrderLineItems(
                 ? [{ key: 'View Proof', value: line.customization.previewUrl }]
                 : []),
             ]
-          : [],
+          : []),
+      ],
     };
   });
 }

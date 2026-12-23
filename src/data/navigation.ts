@@ -113,6 +113,12 @@ const NAV_ITEMS: NavItem[] = [
     },
   },
   {
+    id: 'outlet',
+    label: 'OUTLET',
+    href: '/outlet',
+    highlight: true,
+  },
+  {
     id: 'bespoke',
     label: 'BESPOKE',
     href: '/bespoke/personalisation',

@@ -12,6 +12,8 @@ export type FilterConfig = {
 export type CategoryRoute = {
   path: string;
   categoryId: number | string;
+  /** Finds the category by slug instead of ID, for categories staff may delete and recreate. */
+  categorySlug?: string;
   primaryCategoryId?: number;
   title: string;
   seoTitle?: string;
@@ -631,6 +633,18 @@ const ALL_CATEGORY_ROUTES: CategoryRoute[] = [
     "title": "Best Sellers",
     "seoTitle": "Best Sellers | Abbeygate Business",
     "seoDescription": "Discover Abbeygate Business's best selling personalised diaries, notebooks, and corporate leather gifts. Personalise with your brand logo."
+  },
+  {
+    "path": "/outlet",
+    "categoryId": 0,
+    "categorySlug": "outlet",
+    "title": "Outlet",
+    "seoTitle": "Outlet Diaries & Notebooks | Abbeygate Business",
+    "seoDescription": "Shop Outlet diaries & notebooks at 50% off the standard product price. Personalise with your brand logo at our standard rates.",
+    "description": "Quality diaries and notebooks at 50% off the standard product price. Every Outlet product can still be personalised with your logo, with personalisation charged at our standard rates. Limited stock, so once it's gone, it's gone.",
+    "filterConfig": {
+      "disableProductType": false
+    }
   },
   {
     "path": "/collection/all",

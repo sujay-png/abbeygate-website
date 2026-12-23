@@ -9,6 +9,7 @@ import type {
 } from "../types/store-product";
 import { woocommerceApi } from "@/lib/woocommerce/client";
 import { isHiddenCategoryId, isHiddenProduct } from "@/data/hidden-ranges";
+import type { CategoryRoute } from "@/data/category-routes";
 
 export type ProductListOptions = {
   categoryId?: number | string;
@@ -154,6 +155,25 @@ export async function getAllStoreProductsByCategory(
   }
 }
 
+/** Products listed on a category page, including the parent-category fallback some routes use. */
+export async function getRouteProducts(
+  route: Pick<CategoryRoute, 'categoryId' | 'categorySlug' | 'fallbackExcludeCategoryIds'>,
+): Promise<StoreProduct[]> {
+  if (route.categorySlug) {
+    const catalog = await getAllStoreProducts();
+    // An empty catalogue means the request failed; throw so the last good page keeps being served.
+    if (catalog.length === 0) throw new Error(`No catalogue available for category "${route.categorySlug}"`);
+    return catalog.filter((p) => p.categories?.some((c) => c.slug === route.categorySlug));
+  }
+
+  const products = await getAllStoreProductsByCategory(route.categoryId);
+  if (products.length > 0 || !route.fallbackExcludeCategoryIds) return products;
+
+  const { parentCategoryId, excludeCategoryIds } = route.fallbackExcludeCategoryIds;
+  const parentProducts = await getAllStoreProductsByCategory(parentCategoryId);
+  return parentProducts.filter((p) => !p.categories?.some((c) => excludeCategoryIds.includes(c.id)));
+}
+
 export const getStoreProductBySlug = cache(async (
   slug: string,
 ): Promise<StoreProduct | null> => {
@@ -265,6 +285,7 @@ export type RestProductMetaRecord = {
   id: number;
   name?: string;
   regular_price?: string;
+  categories?: { id: number; name: string; slug: string }[];
   upsell_ids?: number[];
   cross_sell_ids?: number[];
   meta_data?: { key: string; value: unknown }[];
@@ -287,7 +308,7 @@ export const getAllRestProducts = cache(async (): Promise<RestProductMetaRecord[
         params: {
           per_page: 100,
           page,
-          _fields: 'id,name,regular_price,upsell_ids,cross_sell_ids,meta_data',
+          _fields: 'id,name,regular_price,categories,upsell_ids,cross_sell_ids,meta_data',
         },
         revalidate: 86400,
         tags: ['products'],

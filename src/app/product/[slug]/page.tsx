@@ -7,11 +7,12 @@ import { RelatedProducts } from '@/features/products/components/RelatedProducts'
 import { FAQ } from '@/components/home/FAQ';
 import { CustomisationCTA } from '@/components/shared/CustomisationCTA';
 import { getAllStoreProducts, getStoreProductBySlug, getStoreProducts, getProductCustomTabs, getStoreProductById, getSitemapProducts } from '@/features/products/services/store-products';
-import { getProductPricingFromProduct } from '@/features/products/services/pricing';
+import { buildDefaultTiers, getProductPricingFromProduct } from '@/features/products/services/pricing';
 import { getProductHexValues } from '@/features/products/services/product-colors';
 import { getProductBreadcrumbs } from '@/features/products/utils/breadcrumb';
 import { getProductBaseAmount } from '@/features/products/utils/product-helpers';
 import { getBasePriceRange, getSinglePriceIncVat } from '@/features/products/utils/pricing';
+import { applyOutletDiscount, finalUnitPrice, isOutletProduct } from '@/features/products/utils/outlet';
 import type { Metadata } from 'next';
 import { PRODUCT_SEO } from '@/data/product-seo';
 import { getSEOMetadata, jsonLd, SITE_URL } from '@/lib/seo';
@@ -211,12 +212,9 @@ export default async function ProductPage({ params }: PageProps) {
   const pricing = pricingResult.status === 'fulfilled' && pricingResult.value ? pricingResult.value : {
     productId: product.id,
     basePrice: safeDefaultBase,
-    tiers: [
-      { min: 1, max: 24, price: safeDefaultBase },
-      { min: 25, max: 49, price: Number((safeDefaultBase * 0.8).toFixed(2)) },
-      { min: 50, max: 99, price: Number((safeDefaultBase * 0.75).toFixed(2)) },
-      { min: 100, max: null, price: Number((safeDefaultBase * 0.65).toFixed(2)) },
-    ],
+    tiers: isOutletProduct(product)
+      ? applyOutletDiscount(buildDefaultTiers(safeDefaultBase))
+      : buildDefaultTiers(safeDefaultBase),
   };
 
   const colorVariants = colorVariantsResult.status === 'fulfilled' && Array.isArray(colorVariantsResult.value) ? colorVariantsResult.value : [];
@@ -244,7 +242,10 @@ export default async function ProductPage({ params }: PageProps) {
 
   // Same single-unit, no-customisation price as the price table on the page.
   const priceRange = getBasePriceRange(pricing.tiers, pricing.basePrice);
-  const schemaPrice = priceRange ? getSinglePriceIncVat(priceRange) : 0;
+  const singleTier = pricing.tiers[0];
+  const schemaPrice = priceRange
+    ? getSinglePriceIncVat({ ...priceRange, single: finalUnitPrice(priceRange.single, singleTier) })
+    : 0;
 
   return (
     <div className="min-h-screen bg-brand-cream">

@@ -1,6 +1,7 @@
 import type { StoreProduct, ProductFilters, FilterParamKey } from "../types/store-product";
 import { FILTER_TAXONOMY_MAP, MATCH_ALL_TAXONOMIES } from "../types/store-product";
 import { getParentColourSlug } from "./color-helpers";
+import { applyOutletToRange, isOutletProduct } from "./outlet";
 import { detectProductBounds } from "./detect-product-bounds";
 import type { ProductImageBounds } from "./corner-clips";
 
@@ -275,11 +276,31 @@ export function getProductBaseAmount(product: StoreProduct): number {
 /** Ex-VAT prices for a listing card: `minAmount` at the largest quantity threshold, `amount` at the smallest. */
 export function getListingPrices(
   product: StoreProduct,
-): { amount: number; minAmount?: number; minAmountQuantity?: number } {
+): {
+  amount: number;
+  minAmount?: number;
+  minAmountQuantity?: number;
+  /** Outlet only: the standard prices to show as "was". */
+  standardAmount?: number;
+  standardMinAmount?: number;
+} {
   const range = product.base_price_range;
-  return range
-    ? { amount: range.single, minAmount: range.bulk, minAmountQuantity: range.bulkQuantity }
-    : { amount: getProductBaseAmount(product) };
+  if (range) {
+    return {
+      amount: range.single,
+      minAmount: range.bulk,
+      minAmountQuantity: range.bulkQuantity,
+      ...(range.standardSingle !== undefined && {
+        standardAmount: range.standardSingle,
+        standardMinAmount: range.standardBulk,
+      }),
+    };
+  }
+
+  const amount = getProductBaseAmount(product);
+  if (!isOutletProduct(product)) return { amount };
+  const outlet = applyOutletToRange({ bulk: amount, bulkQuantity: 1, single: amount });
+  return { amount: outlet.single, standardAmount: amount };
 }
 
 export function getLogoAnchorsFromMm(widthMm: number, heightMm: number) {

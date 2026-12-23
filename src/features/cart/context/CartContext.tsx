@@ -53,6 +53,8 @@ export interface CartItem {
 
 export type PricedItem = CartItem & {
   unitPrice: number;
+  /** Outlet only: the unit price at the standard product price, to show as "was". */
+  standardUnitPrice?: number;
   setupFee: number;
   lineTotal: number;
   groupQuantity: number;
@@ -307,6 +309,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         : item.quantity;
       
       let unitPrice = item.price;
+      let standardUnitPrice: number | undefined;
       let setupFee = 0;
 
       const customizationEnabled = !(item.isGifts ?? false) && groupQuantity >= CUSTOMIZATION_MIN_QTY && !!item.customization?.enabled;
@@ -315,7 +318,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       const blockingType = isUvOnlyProduct(item as Pick<StoreProduct, 'name' | 'slug' | 'sku'>) ? 'UV Print' : item.customization?.choice;
 
       if (item.basePrice !== undefined) {
-        unitPrice = calculateProductPrice({
+        ({ unitPrice, standardUnitPrice } = calculateProductPrice({
           quantity: groupQuantity,
           basePrice: item.basePrice,
           tiers: item.priceTiers ?? [],
@@ -324,7 +327,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
           cornerEdges: item.customization?.cornerEdges,
           cornerEdgePrice: item.customization?.cornerEdges && item.customization.cornerEdges !== 'None' ? getCornerEdgesPricing(item as any).pricePerPair : 0,
           isGifts: item.isGifts ?? false,
-        }).unitPrice;
+        }));
       }
 
       if (customizationEnabled) {
@@ -342,6 +345,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       return {
         ...item,
         unitPrice: roundedUnitPrice,
+        standardUnitPrice,
         setupFee,
         lineTotal,
         groupQuantity

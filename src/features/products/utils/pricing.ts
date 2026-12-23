@@ -1,4 +1,5 @@
 import type { BasePriceRange, StoreProduct, PriceTier } from "../types/store-product";
+import { finalUnitPrice, standardUnitPrice } from "./outlet";
 
 export const LOGO_CUSTOMIZATION_FEE = 0.52;
 export const BRANDING_SETUP_FEE = 48;
@@ -246,6 +247,15 @@ export function getSinglePriceIncVat(range: BasePriceRange): number {
   return Number((range.single * (1 + VAT_RATE)).toFixed(2));
 }
 
+/** The price break a quantity falls in; quantities past the table use the last break. */
+export function findPriceTier(quantity: number, tiers: PriceTier[]): PriceTier | undefined {
+  const lastTier = tiers[tiers.length - 1];
+  return (
+    tiers.find((tier) => quantity >= tier.min && quantity <= (tier.max ?? Infinity)) ??
+    (lastTier && quantity >= lastTier.min ? lastTier : undefined)
+  );
+}
+
 /** Get unit price from B2B tier table for a given quantity. */
 export function getTierUnitPrice(
   quantity: number,
@@ -254,25 +264,11 @@ export function getTierUnitPrice(
   useUvPrice: boolean = false,
   useNoCustomisationPrice: boolean = false
 ): number {
-  if (!tiers.length) return basePrice;
-
-  for (const tier of tiers) {
-    const max = tier.max ?? Infinity;
-    if (quantity >= tier.min && quantity <= max) {
-      if (useUvPrice && tier.uvPrice !== undefined) return tier.uvPrice;
-      if (useNoCustomisationPrice && tier.noCustomisationPrice !== undefined) return tier.noCustomisationPrice;
-      return tier.price;
-    }
-  }
-
-  const lastTier = tiers[tiers.length - 1];
-  if (quantity >= lastTier.min) {
-    if (useUvPrice && lastTier.uvPrice !== undefined) return lastTier.uvPrice;
-    if (useNoCustomisationPrice && lastTier.noCustomisationPrice !== undefined) return lastTier.noCustomisationPrice;
-    return lastTier.price;
-  }
-
-  return basePrice;
+  const tier = findPriceTier(quantity, tiers);
+  if (!tier) return basePrice;
+  if (useUvPrice && tier.uvPrice !== undefined) return tier.uvPrice;
+  if (useNoCustomisationPrice && tier.noCustomisationPrice !== undefined) return tier.noCustomisationPrice;
+  return tier.price;
 }
 
 export function getBulkDiscountRate(quantity: number): number {
@@ -302,6 +298,8 @@ export type PriceCalculationInput = {
 
 export type PriceCalculationResult = {
   unitPrice: number;
+  /** Outlet only: the same unit at the standard product price, to show as "was". */
+  standardUnitPrice?: number;
   totalPrice: number;
   discountRate: number;
   discountLabel: string;
@@ -353,6 +351,11 @@ export function calculateProductPrice(
 
   unitPrice += cornerEdgePrice;
 
+  // Outlet: product and customisation are combined above, so this is the one and only rounding.
+  const tier = findPriceTier(quantity, tiers);
+  const standardPrice = standardUnitPrice(unitPrice, tier);
+  unitPrice = finalUnitPrice(unitPrice, tier);
+
   const totalPrice = unitPrice * quantity;
 
   const statusText = isGifts
@@ -365,6 +368,7 @@ export function calculateProductPrice(
 
   return {
     unitPrice,
+    ...(standardPrice !== undefined && { standardUnitPrice: standardPrice }),
     totalPrice,
     discountRate,
     discountLabel: getBulkDiscountLabel(discountRate),

@@ -29,6 +29,8 @@ export type CheckoutQuoteLine = {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  /** Set when the line was priced with the Outlet discount, so the order records it. */
+  outlet?: boolean;
   customization?: CheckoutCustomizationInput;
   image?: string;
 };

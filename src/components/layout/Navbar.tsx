@@ -376,14 +376,14 @@ export const Navbar = () => {
                   <Link
                     href={item.href}
                     onClick={() => setActiveMenuId(null)}
-                    aria-expanded={isOpen}
+                    aria-expanded={hasSubmenu ? isOpen : undefined}
                     aria-haspopup={hasSubmenu ? 'true' : undefined}
                     className={`font-josefin font-bold uppercase tracking-widest text-[14px] whitespace-nowrap transition-colors duration-300 relative group py-2 ${
-                    isOpen ? 'text-brand-primary-dark' : 'text-brand-grey hover:text-brand-primary-dark'
+                    item.highlight ? 'text-brand-outlet' : isOpen ? 'text-brand-primary-dark' : 'text-brand-grey hover:text-brand-primary-dark'
                     }`}
                   >
                     {item.label}
-                    <span className={`absolute left-0 bottom-0 w-full h-[3px] bg-brand-primary-dark transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
+                    <span className={`absolute left-0 bottom-0 w-full h-[3px] ${item.highlight ? 'bg-brand-outlet' : 'bg-brand-primary-dark'} transition-opacity duration-300 ${isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
                   </Link>
                 </div>
               );
@@ -529,7 +529,7 @@ export const Navbar = () => {
                       <Link
                         href={item.href}
                         onClick={() => setIsMobileMenuOpen(false)}
-                        className="text-[15px] font-medium tracking-wide text-brand-body uppercase"
+                        className={`text-[15px] font-medium tracking-wide uppercase ${item.highlight ? 'text-brand-outlet' : 'text-brand-body'}`}
                       >
                         {item.label}
                       </Link>

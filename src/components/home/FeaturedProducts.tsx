@@ -50,6 +50,8 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
                   description={stripHtml(product.short_description)}
                   baseAmount={getListingPrices(product).amount}
                   minAmount={getListingPrices(product).minAmount}
+                  standardAmount={getListingPrices(product).standardAmount}
+                  standardMinAmount={getListingPrices(product).standardMinAmount}
                   imageUrl={product.images[0]?.thumbnail || product.images[0]?.src}
                   href={`/product/${product.slug}`}
                 />

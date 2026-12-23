@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { BasePriceRange, PriceTier } from "../types/store-product";
 import type { StoreProduct } from "../types/store-product";
 import { getBasePriceRange, parsePriceTiersFromMeta, parseStorePrice, VAT_RATE } from "../utils/pricing";
+import { applyOutletDiscount, applyOutletToRange, isOutletProduct, OUTLET_DISCOUNT_RATE } from "../utils/outlet";
 import { getAllRestProducts, getRestProductMeta } from "./store-products";
 
 export type ProductPricingData = {
@@ -17,10 +18,24 @@ function hasRestCredentials(): boolean {
   );
 }
 
-/** Build pricing from an already-fetched Store product (no extra Store API call). */
+/**
+ * Build pricing from an already-fetched Store product (no extra Store API call).
+ * The product page, customiser, basket and checkout quote all price from this, so the Outlet
+ * discount is applied here and nowhere else.
+ */
 export async function getProductPricingFromProduct(
   storeProduct: StoreProduct,
 ): Promise<ProductPricingData> {
+  const standard = await getStandardPricing(storeProduct);
+  if (!isOutletProduct(storeProduct)) return standard;
+  return {
+    ...standard,
+    basePrice: standard.basePrice * (1 - OUTLET_DISCOUNT_RATE),
+    tiers: applyOutletDiscount(standard.tiers),
+  };
+}
+
+async function getStandardPricing(storeProduct: StoreProduct): Promise<ProductPricingData> {
   const priceString = storeProduct?.prices?.price ?? "0";
   const minorUnit = storeProduct?.prices?.currency_minor_unit ?? 2;
   const rawBasePrice = parseStorePrice(priceString, minorUnit);
@@ -77,7 +92,7 @@ export const getProductPriceRangeMap = cache(async (): Promise<Record<number, Ba
     // WooCommerce prices include VAT; tier prices do not.
     const basePrice = (parseFloat(product.regular_price || '0') || 0) / (1 + VAT_RATE);
     const range = getBasePriceRange(parsePriceTiersFromMeta(product.meta_data, basePrice), basePrice);
-    if (range) ranges[product.id] = range;
+    if (range) ranges[product.id] = isOutletProduct(product) ? applyOutletToRange(range) : range;
   }
   return ranges;
 });

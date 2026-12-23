@@ -1,6 +1,7 @@
 import { listOrders } from '@/lib/woocommerce/orders';
 import { woocommerceFetch } from '@/lib/woocommerce/client';
 import { getStripeClient } from '@/lib/stripe/client';
+import { OUTLET_ORDER_META } from '../utils/woo-order-lines';
 import { getCheckoutSession } from './session';
 import { storeFetch } from '@/lib/woocommerce/store-api';
 import type { StoreProduct } from '@/features/products/types/store-product';
@@ -184,14 +185,17 @@ export async function getOrderConfirmationData({
           quantity: line.quantity,
           total: line.lineTotal,
           image: line.customization?.fullPreviewUrl || line.image || await resolveProductImage(line.productId),
-          meta: line.customization && line.customization.enabled ? [
+          meta: [
+            ...(line.outlet ? [OUTLET_ORDER_META] : []),
+            ...(line.customization && line.customization.enabled ? [
             ...(line.customization.choice ? [{ key: 'Custom Logo Choice', value: line.customization.choice }] : []),
             ...(line.customization.foilColor ? [{ key: 'Foil Colour', value: line.customization.foilColor }] : []),
             ...(line.customization.cornerEdges ? [{ key: 'Corner Edges', value: line.customization.cornerEdges }] : []),
             ...(line.customization.fileName ? [{ key: 'Uploaded File', value: line.customization.fileName }] : []),
             ...(line.customization.logoUrl ? [{ key: 'View Logo', value: line.customization.logoUrl }] : []),
             ...(line.customization.previewUrl ? [{ key: 'View Proof', value: line.customization.previewUrl }] : []),
-          ] : [],
+            ] : []),
+          ],
         })));
 
         return {

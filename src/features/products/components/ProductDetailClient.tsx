@@ -10,10 +10,12 @@ import type { CustomizationState } from './ProductCustomizer';
 import { useCart } from '@/features/cart/context/CartContext';
 import { useVat } from '@/context/VatContext';
 import { getPageLayoutSection } from '@/data/internal-page-layouts';
-import { getBrandingSetupFee, CORNER_PAIRS_PER_PRODUCT, CUSTOMIZATION_MIN_QTY, formatGBP, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, LOGO_BLOCKING_PRICES, LOGO_CUSTOMIZATION_FEE, VAT_RATE, calculateProductPrice } from '../utils/pricing';
+import { findPriceTier, getBrandingSetupFee, CORNER_PAIRS_PER_PRODUCT, CUSTOMIZATION_MIN_QTY, formatGBP, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, LOGO_BLOCKING_PRICES, LOGO_CUSTOMIZATION_FEE, VAT_RATE, calculateProductPrice } from '../utils/pricing';
 import { getLogoAnchors, getImageBoundingBox, getProductPhysicalDimensionsMm, sanitizeImageUrl, stripHtml, isBicolourProduct, isHorizonProduct } from '../utils/product-helpers';
 import { parseCornerSizeMm, type ProductImageBounds } from '../utils/corner-clips';
 import { getColorBackground } from '../utils/color-helpers';
+import { finalUnitPrice, isOutletCategory, roundToPence, standardUnitPrice } from '../utils/outlet';
+import { OutletBadge, OutletPriceBreakdown, WasPrice } from './Outlet';
 import { TrustIndicators } from '@/components/home/TrustIndicators';
 import { Send, X, ChevronLeft, ChevronRight, ZoomIn, Check } from 'lucide-react';
 import Link from 'next/link';
@@ -127,6 +129,7 @@ export const ProductDetailClient = ({
   const [quantity, setQuantity] = useState(DEFAULT_QUANTITY);
   const [priceDetails, setPriceDetails] = useState({
     unitPrice: basePrice,
+    standardUnitPrice: undefined as number | undefined,
     totalPrice: basePrice * DEFAULT_QUANTITY,
     statusText: '',
     statusColor: '',
@@ -359,6 +362,7 @@ export const ProductDetailClient = ({
   const handlePriceChange = useCallback((result: any) => {
     setPriceDetails({
       unitPrice: result.unitPrice,
+      standardUnitPrice: result.standardUnitPrice,
       totalPrice: result.totalPrice,
       statusText: result.statusText || '',
       statusColor: result.statusColor || '',
@@ -393,10 +397,21 @@ export const ProductDetailClient = ({
   const cornerEdgesTotal = hasCornerEdges
     ? cornerEdgesPricing.pricePerPair * CORNER_PAIRS_PER_PRODUCT * quantity
     : 0;
+  /** Ex-VAT unit price for a price break with the branding chosen, before corner edges. */
+  const getBrandedTierPrice = (tier: PriceTier) => {
+    if (customization.blockingType === 'UV Print' && tier.uvPrice !== undefined) return tier.uvPrice;
+    const selectedPrice = LOGO_BLOCKING_PRICES[customization.blockingType.toLowerCase()] ?? LOGO_CUSTOMIZATION_FEE;
+    return tier.price + Math.max(0, selectedPrice - LOGO_CUSTOMIZATION_FEE);
+  };
+  const selectedTier = findPriceTier(quantity, tiers);
+  const isOutlet = selectedTier?.outletReduction !== undefined;
   const brandingApplicationTotal = (() => {
     if (!customizationActive) return 0;
+    // Outlet shows exactly what the branding costs at this price break, as only the product is reduced.
+    if (isOutlet && selectedTier.noCustomisationPrice !== undefined) {
+      return roundToPence(getBrandedTierPrice(selectedTier) - selectedTier.noCustomisationPrice) * quantity;
+    }
     if (customization.blockingType === 'UV Print') {
-      const selectedTier = tiers.find((tier) => quantity >= tier.min && (tier.max === null || quantity <= tier.max));
       if (selectedTier?.uvPrice) {
         const unbrandedBasePrice = Math.max(0, selectedTier.price - LOGO_CUSTOMIZATION_FEE);
         return Math.max(0, selectedTier.uvPrice - unbrandedBasePrice) * quantity;
@@ -412,20 +427,10 @@ export const ProductDetailClient = ({
   const productsTotal = Math.max(0, priceDetails.totalPrice - brandingApplicationTotal);
   const setupFee = getBrandingSetupFee(customization.blockingType);
   const customizationSubtotal = productsTotal + setupFee + brandingApplicationTotal + cornerEdgesTotal;
-  const getSelectedTierUnitPrice = (tier: PriceTier) => {
-    let price = tier.price;
-
-    if (!customizationActive) {
-      price = tier.noCustomisationPrice ?? price;
-    } else if (customization.blockingType === 'UV Print' && tier.uvPrice !== undefined) {
-      price = tier.uvPrice;
-    } else {
-      const selectedPrice = LOGO_BLOCKING_PRICES[customization.blockingType.toLowerCase()] ?? LOGO_CUSTOMIZATION_FEE;
-      price += Math.max(0, selectedPrice - LOGO_CUSTOMIZATION_FEE);
-    }
-
-    return price + (hasCornerEdges ? cornerEdgesPricing.pricePerPair * CORNER_PAIRS_PER_PRODUCT : 0);
-  };
+  const outletSaving =
+    priceDetails.standardUnitPrice !== undefined
+      ? (priceDetails.standardUnitPrice - priceDetails.unitPrice) * quantity
+      : 0;
   const formatDisplayedPrice = (amount: number) =>
     formatGBP(showPricesIncludingVat ? amount * (1 + VAT_RATE) : amount);
   const displayedVatLabel = showPricesIncludingVat ? 'inc VAT' : 'ex VAT';
@@ -454,9 +459,14 @@ export const ProductDetailClient = ({
     });
 
     setPriceDetails(prev => {
-      if (prev.unitPrice === result.unitPrice && prev.totalPrice === result.totalPrice) return prev;
+      if (
+        prev.unitPrice === result.unitPrice &&
+        prev.totalPrice === result.totalPrice &&
+        prev.standardUnitPrice === result.standardUnitPrice
+      ) return prev;
       return {
         unitPrice: result.unitPrice,
+        standardUnitPrice: result.standardUnitPrice,
         totalPrice: result.totalPrice,
         statusText: result.statusText,
         statusColor: result.statusColor,
@@ -1048,6 +1058,12 @@ export const ProductDetailClient = ({
                 })}
               </div>
 
+              {isOutlet && (
+                <p className="mb-6 rounded-lg border border-[#f0c4c4] bg-[#fbeaea] px-4 py-3 text-[13px] text-[#7a1c22]">
+                  <strong>Outlet · 50% off the product price.</strong> Branding, set-up and extras are charged at our standard prices.
+                </p>
+              )}
+
               {/* Step Header */}
               <div className="mb-4">
                 <h1 className="text-[22px] lg:text-2xl font-bold font-josefin text-brand-body mb-1">
@@ -1344,14 +1360,16 @@ export const ProductDetailClient = ({
                 </div>
               </div>
               <div className="text-right text-[12px] font-bold text-gray-500">
-                {formatDisplayedPrice(priceDetails.unitPrice)} per unit ({displayedVatLabel})
+                {formatDisplayedPrice(priceDetails.unitPrice)}{' '}
+                {priceDetails.standardUnitPrice !== undefined && <><WasPrice>{formatDisplayedPrice(priceDetails.standardUnitPrice)}</WasPrice>{' '}</>}
+                per unit ({displayedVatLabel})
               </div>
             </div>
 
             {/* Order Summary Box */}
             <div className="rounded-lg border border-gray-200 bg-white overflow-hidden shadow-sm">
               <div className="p-4 space-y-3 text-[13px] text-gray-600">
-                <div className="flex justify-between gap-4 font-bold text-brand-body"><dt>Products total</dt><dd>{formatGBP(productsTotal)}</dd></div>
+                <div className="flex justify-between gap-4 font-bold text-brand-body"><dt>Products total{isOutlet && <span className="block text-[12px] font-semibold text-brand-outlet">Outlet · 50% off product price</span>}</dt><dd className={isOutlet ? 'text-brand-outlet' : undefined}>{formatGBP(productsTotal)}{isOutlet && <> <WasPrice>{formatGBP(productsTotal + outletSaving)}</WasPrice></>}</dd></div>
                 <div className="flex justify-between gap-4 font-bold text-gray-500"><dt>Branding set-up (one-off)</dt><dd>{formatGBP(setupFee)}</dd></div>
                 <div className="flex justify-between gap-4 font-bold text-gray-500">
                   <dt>{customization.blockingType === 'Foil blocked' ? 'Foil blocking' : customization.blockingType}</dt>
@@ -1372,20 +1390,27 @@ export const ProductDetailClient = ({
               <div className="px-4 py-3 bg-brand-tint flex justify-between gap-4 font-bold text-brand-body text-[14px]">
                 <dt>Including VAT (20%)</dt><dd>{formatGBP(customizationSubtotal * (1 + VAT_RATE))}</dd>
               </div>
+              {isOutlet && (
+                <div className="px-4 py-3 flex justify-between gap-4 text-[13px] font-bold text-brand-outlet">
+                  <dt>Outlet saving on this order (ex VAT)</dt><dd>{formatGBP(outletSaving)}</dd>
+                </div>
+              )}
             </div>
 
             {/* Next Tier Savings */}
             {tiers.length > 0 && (() => {
               const activeTierIndex = tiers.findIndex(tier => quantity >= tier.min && (tier.max === null || quantity <= tier.max));
               const nextTier = activeTierIndex >= 0 ? tiers[activeTierIndex + 1] : null;
-              const savings = nextTier ? (priceDetails.unitPrice - nextTier.price) * nextTier.min : 0;
+              if (!nextTier) return null;
+              const nextUnitPrice = finalUnitPrice(nextTier.price, nextTier);
+              const savings = (priceDetails.unitPrice - nextUnitPrice) * nextTier.min;
 
-              if (!nextTier || savings <= 0) return null;
+              if (savings <= 0) return null;
 
               return (
                 <div className="rounded-lg border border-brand-soft bg-brand-tint px-4 py-4 shadow-sm">
                   <p className="text-[14px] font-bold text-brand-accent mb-1">You could save {formatGBP(savings)}</p>
-                  <p className="text-[12px] text-gray-500 font-bold mb-4">by ordering {nextTier.min} units ({formatGBP(nextTier.price)} per unit, ex VAT)</p>
+                  <p className="text-[12px] text-gray-500 font-bold mb-4">by ordering {nextTier.min} units ({formatGBP(nextUnitPrice)} per unit, ex VAT)</p>
                   <button type="button" onClick={() => setQuantity(nextTier.min)} className="w-full rounded-md border border-brand-accent bg-white px-2 py-2 text-[12px] font-bold text-brand-accent transition-colors">
                     Increase to {nextTier.min} units →
                   </button>
@@ -1427,35 +1452,40 @@ export const ProductDetailClient = ({
                         <tr>
                           <th className="py-2 font-medium">Quantity</th>
                           <th className="py-2 text-center font-medium">
-                            {brandingColHeader} ({displayedVatLabel})
+                            {isOutlet ? `Outlet price, ${brandingColHeader.replace(/^Price /, '')}` : brandingColHeader} ({displayedVatLabel})
                           </th>
+                          {isOutlet && <th className="py-2 text-center font-medium">Was</th>}
                         </tr>
                       </thead>
                       <tbody>
                         {tiers.map(tier => {
                           const active = quantity >= tier.min && (tier.max === null || quantity <= tier.max);
                           
-                          // Base customisation price without corners
-                          let baseCustomisedPrice = tier.price;
-                          if (customization.blockingType === 'UV Print' && tier.uvPrice !== undefined) {
-                            baseCustomisedPrice = tier.uvPrice;
-                          } else {
-                            const selectedPrice = LOGO_BLOCKING_PRICES[customization.blockingType.toLowerCase()] ?? LOGO_CUSTOMIZATION_FEE;
-                            baseCustomisedPrice += Math.max(0, selectedPrice - LOGO_CUSTOMIZATION_FEE);
-                          }
+                          const customisedPrice = getBrandedTierPrice(tier) + cornerPrice;
+                          const wasPrice = standardUnitPrice(customisedPrice, tier);
 
                           return (
                             <tr key={tier.min} onClick={() => setQuantity(tier.min)} className={`cursor-pointer border-b transition-colors ${active ? 'border-brand-primary bg-brand-primary text-white font-bold' : 'border-[var(--brand-border)] text-brand-body hover:bg-brand-tint'}`}>
                               <td className="py-3 px-2">{tier.min}{tier.max ? ` - ${tier.max}` : '+'}</td>
                               <td className={`py-3 px-2 text-center ${active ? 'text-white' : ''}`}>
-                                {formatDisplayedPrice(baseCustomisedPrice + cornerPrice)}
+                                {formatDisplayedPrice(finalUnitPrice(customisedPrice, tier))}
                               </td>
+                              {wasPrice !== undefined && (
+                                <td className="py-3 px-2 text-center">
+                                  <WasPrice className={active ? 'text-white/80!' : ''}>{formatDisplayedPrice(wasPrice)}</WasPrice>
+                                </td>
+                              )}
                             </tr>
                           );
                         })}
                       </tbody>
                     </table>
                   </div>
+                  {isOutlet && (
+                    <p className="mt-2 text-[12px] text-gray-500">
+                      Prices include customisation at the standard price. 50% off applies to the product price only.
+                    </p>
+                  )}
                 </div>
               );
             })()}
@@ -1493,13 +1523,14 @@ export const ProductDetailClient = ({
                 label = `${collectionCategory.name.toUpperCase().replace(' COLLECTION', '')} COLLECTION`;
                 href = `/collection/${matchedName}`;
               } else {
-                const fallback = product.categories?.find(c =>
+                const collections = product.categories?.filter(c => !isOutletCategory(c));
+                const fallback = collections?.find(c =>
                   !['diaries', 'notebooks', 'gifts', 'accessories'].some(name => c.name.toLowerCase().includes(name))
                 );
                 if (fallback) {
                   label = `${fallback.name.toUpperCase().replace(' COLLECTION', '')} COLLECTION`;
-                } else if (product.categories?.[0]?.name) {
-                  label = `${product.categories[0].name.toUpperCase().replace(' COLLECTION', '')} COLLECTION`;
+                } else if (collections?.[0]?.name) {
+                  label = `${collections[0].name.toUpperCase().replace(' COLLECTION', '')} COLLECTION`;
                 }
               }
 
@@ -1554,14 +1585,16 @@ export const ProductDetailClient = ({
 
           {/* PRICE BLOCK */}
           <div className="flex flex-col gap-1">
+            {isOutlet && <OutletBadge className="mb-1" />}
             <div className="flex flex-wrap items-center gap-3">
-              <div className="text-[20px] font-bold text-brand-body">
-                {formatDisplayedPrice(priceDetails.unitPrice)} <span className="text-[14px] font-normal text-gray-500">({displayedVatLabel})</span>
+              <div className={`text-[20px] font-bold ${isOutlet ? 'text-brand-outlet' : 'text-brand-body'}`}>
+                {formatDisplayedPrice(priceDetails.unitPrice)}{' '}
+                {priceDetails.standardUnitPrice !== undefined && <><WasPrice className="text-[16px]">{formatDisplayedPrice(priceDetails.standardUnitPrice)}</WasPrice>{' '}</>}
+                <span className="text-[14px] font-normal text-gray-500">({displayedVatLabel})</span>
               </div>
             </div>
 
             {(() => {
-              const selectedTier = tiers.find(t => quantity >= t.min && (t.max === null || quantity <= t.max));
               if (!selectedTier) return null;
               return (
                 <div className="text-[13px] font-semibold text-brand-body" aria-live="polite">
@@ -1585,6 +1618,18 @@ export const ProductDetailClient = ({
               </div>
             )}
           </div>
+
+          {isOutlet && priceDetails.standardUnitPrice !== undefined && (
+            <OutletPriceBreakdown
+              unitPrice={priceDetails.unitPrice}
+              standardUnitPrice={priceDetails.standardUnitPrice}
+              customisationPrice={
+                customizationActive && selectedTier.noCustomisationPrice !== undefined
+                  ? roundToPence(selectedTier.price - selectedTier.noCustomisationPrice)
+                  : 0
+              }
+            />
+          )}
 
           <div className="text-[13px] text-gray-500">
             SKU: {product.sku}
@@ -1686,7 +1731,7 @@ export const ProductDetailClient = ({
               const nextTier = currentTierIndex >= 0 && currentTierIndex < tiers.length - 1 ? tiers[currentTierIndex + 1] : null;
 
               if (nextTier) {
-                const nextUnitPrice = isGifts || !customization.enabled ? (nextTier.noCustomisationPrice ?? nextTier.price) : nextTier.price;
+                const nextUnitPrice = finalUnitPrice(isGifts || !customization.enabled ? (nextTier.noCustomisationPrice ?? nextTier.price) : nextTier.price, nextTier);
                 const potentialSavings = (priceDetails.unitPrice - nextUnitPrice) * nextTier.min;
                 if (potentialSavings > 0) {
                   return (
@@ -1744,12 +1789,15 @@ export const ProductDetailClient = ({
                     <thead className="bg-transparent text-brand-grey border-b border-[var(--brand-border)]">
                       <tr>
                         <th className="py-2.5 px-4 font-medium w-1/3">Quantity</th>
-                        <th className="py-2.5 px-4 font-medium w-2/3 text-center">Price per unit ({displayedVatLabel})</th>
+                        <th className="py-2.5 px-4 font-medium w-2/3 text-center">{isOutlet ? 'Outlet price' : 'Price per unit'} ({displayedVatLabel})</th>
+                        {isOutlet && <th className="py-2.5 px-4 font-medium text-center">Was</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {tiers.map((tier) => {
                         const isActive = quantity >= tier.min && (tier.max === null || quantity <= tier.max);
+                        const tierPrice = isNoCustomization ? (tier.noCustomisationPrice ?? tier.price) : tier.price;
+                        const wasPrice = standardUnitPrice(tierPrice, tier);
                         return (
                           <tr
                             key={tier.min}
@@ -1761,14 +1809,26 @@ export const ProductDetailClient = ({
                               {tier.max ? `${tier.min} - ${tier.max}` : `${tier.min}+`}
                             </td>
                             <td className="py-2.5 px-4 text-center">
-                              {formatDisplayedPrice(isNoCustomization ? (tier.noCustomisationPrice ?? tier.price) : tier.price)}
+                              {formatDisplayedPrice(finalUnitPrice(tierPrice, tier))}
                             </td>
+                            {wasPrice !== undefined && (
+                              <td className="py-2.5 px-4 text-center">
+                                <WasPrice className={isActive ? 'text-white/80!' : ''}>{formatDisplayedPrice(wasPrice)}</WasPrice>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
                 </div>
+                {isOutlet && (
+                  <p className="px-4 py-3 text-[12px] text-gray-500">
+                    {isNoCustomization
+                      ? 'Prices exclude branding. 50% off the standard product price.'
+                      : 'Prices include logo customisation at the standard price. 50% off applies to the product price only.'}
+                  </p>
+                )}
               </div>
             );
           })()}

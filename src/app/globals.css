@@ -10,6 +10,7 @@
   --brand-soft: #c1dddd;
   --brand-tint: #e7f2f2;
   --brand-accent: #2f5f5f;
+  --brand-outlet: #a3262e;
   --brand-body: #251729;
   --brand-border: rgba(118, 120, 124, 0.28);
 
@@ -29,6 +30,7 @@
   --color-brand-soft: #c1dddd;
   --color-brand-tint: #e7f2f2;
   --color-brand-accent: #2f5f5f;
+  --color-brand-outlet: #a3262e;
   --color-brand-body: #251729;
   --color-brand-light: #e7f2f2;
   --font-didact: var(--font-josefin-sans);

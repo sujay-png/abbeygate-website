@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { getAllStoreProductsByCategory, getStoreCategories } from '@/features/products/services/store-products';
+import { getRouteProducts, getStoreCategories } from '@/features/products/services/store-products';
 
 /**
  * Public origin of the storefront. Canonicals, sitemap, robots, OG images and JSON-LD all derive
@@ -191,15 +191,7 @@ export async function generateCategoryMetadata(basePath: string, slug?: string[]
       // Mark genuinely empty category pages as noindex, follow so Google stops flagging them
       // as Soft 404s. Errors fall through cleanly and keep pages indexable.
       try {
-        let products = await getAllStoreProductsByCategory(route.categoryId);
-        if (products.length === 0 && route.fallbackExcludeCategoryIds) {
-          const { parentCategoryId, excludeCategoryIds } = route.fallbackExcludeCategoryIds;
-          const excludeSet = new Set(excludeCategoryIds);
-          const parentProducts = await getAllStoreProductsByCategory(parentCategoryId);
-          products = parentProducts.filter(
-            (p) => !p.categories?.some((c) => excludeSet.has(c.id)),
-          );
-        }
+        const products = await getRouteProducts(route);
         if (products.length === 0) {
           noindex = true;
         }

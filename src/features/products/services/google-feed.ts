@@ -1,5 +1,6 @@
 import type { StoreProduct } from '../types/store-product';
 import { getSinglePriceIncVat } from '../utils/pricing';
+import { isOutletCategory } from '../utils/outlet';
 import { getProductPriceRangeMap } from './pricing';
 import { getStoreProducts } from './store-products';
 
@@ -82,14 +83,18 @@ export function generateGoogleMerchantXml(products: StoreProduct[], baseUrl: str
 
       // The site charges from the no-customisation price table, so publish that price. The WooCommerce
       // regular / sale prices are only a fallback for products without one.
-      const tablePrice = product.base_price_range ? `${getSinglePriceIncVat(product.base_price_range).toFixed(2)} GBP` : null;
+      // Outlet products publish the standard price with the discounted price as the sale price.
+      const range = product.base_price_range;
+      const tablePrice = range ? `${getSinglePriceIncVat({ ...range, single: range.standardSingle ?? range.single }).toFixed(2)} GBP` : null;
+      const outletPrice = range?.standardSingle !== undefined ? `${getSinglePriceIncVat(range).toFixed(2)} GBP` : null;
       const minorUnit = product.prices?.currency_minor_unit ?? 2;
       const regularFormatted = formatGmcPrice(product.prices?.regular_price, minorUnit);
       const currentFormatted = formatGmcPrice(product.prices?.price, minorUnit);
       const saleFormatted = formatGmcPrice(product.prices?.sale_price, minorUnit);
 
       const price = tablePrice || regularFormatted || currentFormatted || '1.00 GBP';
-      const hasSale = !tablePrice && product.on_sale && saleFormatted && regularFormatted && saleFormatted !== regularFormatted;
+      const hasWooSale = !tablePrice && product.on_sale && regularFormatted && saleFormatted !== regularFormatted;
+      const salePrice = outletPrice ?? (hasWooSale ? saleFormatted : null);
 
       // Primary and additional images
       const images = (product.images || []).map((img) => img.src).filter(Boolean);
@@ -97,7 +102,7 @@ export function generateGoogleMerchantXml(products: StoreProduct[], baseUrl: str
       const additionalImages = images.slice(1, 10).map((src) => (src.startsWith('//') ? `https:${src}` : src));
 
       const googleCategory = getGoogleProductCategory(product);
-      const productType = (product.categories || []).map((c) => c.name).filter(Boolean).join(' > ') || 'Office Supplies';
+      const productType = (product.categories || []).filter((c) => !isOutletCategory(c)).map((c) => c.name).filter(Boolean).join(' > ') || 'Office Supplies';
 
       return `    <item>
       <g:id>${escapeXml(id)}</g:id>
@@ -108,7 +113,7 @@ export function generateGoogleMerchantXml(products: StoreProduct[], baseUrl: str
       ${additionalImages.map((img) => `<g:additional_image_link>${escapeXml(img)}</g:additional_image_link>`).join('\n      ')}
       <g:availability>${availability}</g:availability>
       <g:price>${price}</g:price>
-      ${hasSale ? `<g:sale_price>${saleFormatted}</g:sale_price>` : ''}
+      ${salePrice ? `<g:sale_price>${salePrice}</g:sale_price>` : ''}
       <g:brand>Abbeygate Business</g:brand>
       <g:condition>new</g:condition>
       <g:identifier_exists>no</g:identifier_exists>

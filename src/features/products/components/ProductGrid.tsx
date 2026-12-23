@@ -2,7 +2,9 @@ import Link from 'next/link';
 import Image from 'next/image';
 import type { StoreProduct } from '../types/store-product';
 import { sanitizeImageUrl, getProductImageTransform } from '../utils/product-helpers';
+import { isOutletProduct } from '../utils/outlet';
 import { ListingPrice } from './ListingPrice';
+import { OutletBadge } from './Outlet';
 
 type ProductGridProps = {
   products: StoreProduct[];
@@ -57,6 +59,7 @@ export const ProductGrid = ({ products, hasProductsInCategory = true }: ProductG
               className="relative aspect-square w-full bg-transparent overflow-hidden mb-4"
               style={{ padding: containerPadding }}
             >
+              {isOutletProduct(product) && <OutletBadge className="absolute left-0 top-0 z-10" />}
               {imageSrc ? (
                 <Image
                   src={imageSrc}

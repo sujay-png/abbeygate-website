@@ -3,6 +3,7 @@ import { getProductPriceRangeMap } from './pricing';
 import type { StoreProduct, StoreAttribute, StoreAttributeTerm, StoreProductAttribute } from '../types/store-product';
 import { RELATED_COLOUR_MAP } from '../utils/search-helpers';
 import { getParentColour } from '../utils/color-helpers';
+import { OUTLET_CATEGORY_SLUG } from '../utils/outlet';
 
 const FILTER_TAXONOMIES = ['pa_collection', 'pa_colour', 'pa_layout', 'pa_size', 'pa_features'];
 
@@ -21,6 +22,7 @@ const EXCLUDED_PRODUCT_TYPE_SLUGS = new Set([
   'best-sellers',
   'desk-diaries',
   'deluxe',
+  OUTLET_CATEGORY_SLUG,
 ]);
 
 /**

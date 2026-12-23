@@ -20,4 +20,6 @@ export interface NavItem {
   label: string;
   href: string;
   megaMenu?: MegaMenu;
+  /** Promotional link, shown in the Outlet red. */
+  highlight?: boolean;
 }

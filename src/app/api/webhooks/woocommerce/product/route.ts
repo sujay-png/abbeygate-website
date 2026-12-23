@@ -90,6 +90,7 @@ export async function POST(req: NextRequest) {
     revalidatePath('/collection/notebooks');
     revalidatePath('/collection/custom-gifts');
     revalidatePath('/collection');
+    revalidatePath('/outlet');
     revalidatePath('/');
 
     return NextResponse.json({

@@ -14,6 +14,7 @@ import { downloadCartItemProof, canDownloadProof } from '@/features/cart/utils/d
 import { checkAuthStatus } from '@/features/auth/services/login';
 import { useVat } from '@/context/VatContext';
 import { VAT_RATE } from '@/features/products/utils/pricing';
+import { OUTLET_OFFER } from '@/features/products/utils/outlet';
 import { useRouter } from 'next/navigation';
 
 const OPEN_TRANSITION: Transition = { duration: 0.5, ease: [0.16, 1, 0.3, 1] };
@@ -254,6 +255,9 @@ export const CartDrawer = () => {
                                 {showPricesIncludingVat ? '(inc VAT)' : '(ex VAT)'}
                               </span>
                             </p>
+                            {item.standardUnitPrice !== undefined && (
+                              <div className="text-[11px] font-semibold text-brand-outlet mt-0.5">Outlet: {OUTLET_OFFER}</div>
+                            )}
                             {item.groupQuantity > item.quantity && (
                               <div className="text-[11px] text-gray-500 mt-0.5">
                                 {item.groupQuantity}-unit total across {groupSize} colours

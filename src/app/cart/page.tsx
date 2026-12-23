@@ -19,6 +19,8 @@ import { useRouter } from 'next/navigation';
 
 import { useVat } from '@/context/VatContext';
 import { VAT_RATE } from '@/features/products/utils/pricing';
+import { OUTLET_OFFER } from '@/features/products/utils/outlet';
+import { WasPrice } from '@/features/products/components/Outlet';
 
 const formatPrice = (value: number) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value);
@@ -94,7 +96,8 @@ export default function CartPage() {
                   const groupSize = rawItems.filter(i => (i.colourGroupId ?? i.key) === (item.colourGroupId ?? item.key)).length;
                   const isGrouped = groupSize > 1;
                   const shortfallData = shortfalls.find(s => s.groupId === (item.colourGroupId ?? item.key));
-                  const unitPrice = item.lineTotal / item.quantity;
+                  // Outlet lines show the same unit price as the product page; the set-up fee is listed separately.
+                  const unitPrice = item.standardUnitPrice !== undefined ? item.unitPrice : item.lineTotal / item.quantity;
                   
                   return (
                   <div key={item.key} className={`py-6 border-b border-[var(--brand-border)] flex flex-col lg:grid lg:grid-cols-[1.5fr_1.5fr_0.8fr_0.8fr_0.8fr] gap-6 lg:gap-4 lg:items-start ${isGrouped ? 'border-l-4 border-l-gray-200 pl-4 lg:pl-0 lg:border-l-0' : ''}`}>
@@ -220,8 +223,14 @@ export default function CartPage() {
                       <div className="flex justify-between lg:block">
                         <span className="lg:hidden font-bold text-[13px]">Unit Price</span>
                         <div>
-                          <div className="font-bold text-[14px] text-gray-900">{showPricesIncludingVat ? formatPrice(unitPrice * (1 + VAT_RATE)) : formatPrice(unitPrice)}</div>
+                          <div className={`font-bold text-[14px] ${item.standardUnitPrice !== undefined ? 'text-brand-outlet' : 'text-gray-900'}`}>{showPricesIncludingVat ? formatPrice(unitPrice * (1 + VAT_RATE)) : formatPrice(unitPrice)}</div>
+                          {item.standardUnitPrice !== undefined && (
+                            <div className="text-[12px]"><WasPrice>{formatPrice(item.standardUnitPrice * (showPricesIncludingVat ? 1 + VAT_RATE : 1))}</WasPrice></div>
+                          )}
                           <div className="text-[11px] text-gray-500">{showPricesIncludingVat ? 'inc VAT' : 'ex VAT'}</div>
+                          {item.standardUnitPrice !== undefined && (
+                            <div className="text-[11px] font-semibold text-brand-outlet">Outlet: {OUTLET_OFFER}</div>
+                          )}
                         </div>
                       </div>
                       

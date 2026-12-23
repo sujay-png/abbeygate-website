@@ -121,6 +121,9 @@ export type BasePriceRange = {
   bulkQuantity: number;
   /** Unit price at the smallest quantity threshold. */
   single: number;
+  /** Outlet only: the standard prices to show as "was". */
+  standardBulk?: number;
+  standardSingle?: number;
 };
 
 export type PriceTier = {
@@ -129,6 +132,8 @@ export type PriceTier = {
   price: number;
   uvPrice?: number;
   noCustomisationPrice?: number;
+  /** Outlet only: the unrounded amount already taken off each price above. Add it back for the "was" price. */
+  outletReduction?: number;
 };
 
 export type LogoCustomization = {

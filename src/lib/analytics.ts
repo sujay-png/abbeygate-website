@@ -1,6 +1,7 @@
 import type { StoreProduct } from '@/features/products/types/store-product';
 import type { CartItem } from '@/features/cart/context/CartContext';
-import { getProductBaseAmount } from '@/features/products/utils/product-helpers';
+import { getListingPrices, getProductBaseAmount } from '@/features/products/utils/product-helpers';
+import { isOutletCategory, isOutletProduct } from '@/features/products/utils/outlet';
 
 declare global {
   interface Window {
@@ -56,9 +57,13 @@ export const pushToDataLayer = (event: string, data: Record<string, unknown> = {
   }
 };
 
+/** Single-unit price to report: Outlet products report the discounted price the customer sees. */
+const getReportedAmount = (product: StoreProduct) =>
+  isOutletProduct(product) ? getListingPrices(product).amount : getProductBaseAmount(product);
+
 /** Map StoreProduct to GA4 Item (prices in GBP pounds) */
 export const mapProductToGa4Item = (product: StoreProduct, quantity: number = 1, index?: number): Ga4EcommerceItem => {
-  const category = product.categories?.[0]?.name || 'Uncategorized';
+  const category = product.categories?.find((c) => !isOutletCategory(c))?.name || 'Uncategorized';
 
   return {
     item_id: product.sku || product.id.toString(),
@@ -67,7 +72,7 @@ export const mapProductToGa4Item = (product: StoreProduct, quantity: number = 1,
     index,
     item_brand: 'Abbeygate',
     item_category: category,
-    price: roundCurrency(getProductBaseAmount(product)),
+    price: roundCurrency(getReportedAmount(product)),
     quantity,
   };
 };
@@ -101,7 +106,7 @@ export const trackViewItem = (product: StoreProduct) => {
   pushToDataLayer('view_item', {
     ecommerce: {
       currency: 'GBP',
-      value: roundCurrency(getProductBaseAmount(product)),
+      value: roundCurrency(getReportedAmount(product)),
       items: [mapProductToGa4Item(product, 1)]
     }
   });

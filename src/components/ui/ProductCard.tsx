@@ -1,12 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { PriceDisplay } from "@/components/shared/PriceDisplay";
+import { OutletBadge } from "@/features/products/components/Outlet";
 
 interface ProductCardProps {
   title: string;
   description: string;
   baseAmount?: number;
   minAmount?: number;
+  /** Outlet only: the standard prices, shown as "was" alongside the Outlet badge. */
+  standardAmount?: number;
+  standardMinAmount?: number;
 
   imageUrl?: string;
   fallbackColor?: string;
@@ -20,6 +24,8 @@ export const ProductCard = ({
   description,
   baseAmount,
   minAmount,
+  standardAmount,
+  standardMinAmount,
   imageUrl,
   fallbackColor = "bg-gray-300",
   href = "#",
@@ -29,6 +35,7 @@ export const ProductCard = ({
   return (
     <Link href={href} className="group flex flex-col bg-[var(--brand-cream)] rounded-xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
       <div className={`${compact ? 'h-[200px] p-4' : 'h-[280px] p-6 md:p-10'} w-full relative overflow-hidden bg-[var(--brand-cream)]`}>
+        {standardAmount !== undefined && <OutletBadge className="absolute left-3 top-3 z-10" />}
         {imageUrl ? (
           <div className="relative w-full h-full">
             <Image
@@ -66,6 +73,8 @@ export const ProductCard = ({
             <PriceDisplay
               amount={baseAmount}
               minAmount={minAmount}
+              standardAmount={standardAmount}
+              standardMinAmount={standardMinAmount}
               showBelowVatLabel={showBelowVatLabel}
             />
           )}
