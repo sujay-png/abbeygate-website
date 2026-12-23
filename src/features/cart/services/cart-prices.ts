@@ -2,6 +2,8 @@
 
 import { storeFetch } from '@/lib/woocommerce/store-api';
 import { getProductPricingFromProduct } from '@/features/products/services/pricing';
+import { getShippingRules } from '@/features/products/services/shipping-rules';
+import type { ShippingRules } from '@/features/products/utils/shipping';
 import type { PriceTier, StoreProduct } from '@/features/products/types/store-product';
 import { isGiftsProduct } from '@/features/products/utils/pricing';
 
@@ -10,7 +12,12 @@ export type CurrentPrices = {
   priceTiers: PriceTier[];
   isGifts: boolean;
   categorySlugs: string[];
+  weight?: string | number;
 };
+
+export async function getCartShippingRules(): Promise<ShippingRules> {
+  return getShippingRules();
+}
 
 /**
  * Current price tables for products in the basket, from the same source as the checkout quote.
@@ -29,6 +36,7 @@ export async function getCurrentPrices(productIds: string[]): Promise<Record<str
         priceTiers: tiers,
         isGifts: isGiftsProduct(product),
         categorySlugs: product.categories.map((c) => c.slug),
+        weight: product.weight,
       };
       return [id, prices] as const;
     }),

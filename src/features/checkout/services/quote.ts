@@ -4,6 +4,7 @@ import { woocommerceFetch } from '@/lib/woocommerce/client';
 import { calculateProductPrice, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, getBrandingSetupFee, CUSTOMIZATION_MIN_QTY } from '@/features/products/utils/pricing';
 import { calculateOrderVat } from '@/features/checkout/utils/woo-order-lines';
 import { calculateShipping } from '@/features/products/utils/shipping';
+import { getShippingRules } from '@/features/products/services/shipping-rules';
 import type { StoreProduct } from '@/features/products/types/store-product';
 import type { CheckoutQuote, CheckoutQuoteItemInput, CheckoutQuoteRequest } from '@/features/checkout/types/quote';
 
@@ -221,15 +222,24 @@ export async function createCheckoutQuote(payload: unknown): Promise<CheckoutQuo
 
   const subtotal = Number(lines.reduce((sum, line) => sum + line.lineTotal, 0).toFixed(2));
   
-  // Calculate base shipping before applying the coupon
-  let shipping = calculateShipping(lines.map((line) => ({ product: line.product, quantity: line.quantity })), []);
+  // Calculate base shipping before applying the coupon using live editable WooCommerce rules
+  const shippingRules = await getShippingRules();
+  let shipping = calculateShipping(
+    lines.map((line) => ({ product: line.product, quantity: line.quantity })),
+    [],
+    shippingRules,
+  );
   
   // Apply coupon against merchandise subtotal so percentage coupons and min/max spend rules do not include shipping
   const coupon = await applyCoupon(couponCode, subtotal);
   
   // Re-calculate shipping if the coupon explicitly grants free shipping or is a 100% discount
   if (coupon.freeShipping || coupon.isHundredPercent || couponCode?.toLowerCase() === 'abbeygate100') {
-    shipping = calculateShipping(lines.map((line) => ({ product: line.product, quantity: line.quantity })), ['abbeygate100']);
+    shipping = calculateShipping(
+      lines.map((line) => ({ product: line.product, quantity: line.quantity })),
+      ['abbeygate100'],
+      shippingRules,
+    );
   }
   
   // Taxable amount is the overall total minus the discount

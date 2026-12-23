@@ -727,6 +727,7 @@ export const ProductDetailClient = ({
           quantity,
           attributes,
           categorySlugs: product.categories.map((c) => c.slug),
+          weight: product.weight,
           customization: cartItemCustomization,
           colour: activeColour
             ? { name: activeColour.name, slug: product.slug, hex: activeColour.hex }

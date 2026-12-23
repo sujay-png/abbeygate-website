@@ -48,6 +48,7 @@ export type StoreProduct = {
   slug: string;
   permalink: string;
   sku: string;
+  weight?: string | number;
   short_description: string;
   description: string;
   on_sale: boolean;

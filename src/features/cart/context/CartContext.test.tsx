@@ -15,8 +15,12 @@ vi.mock('@/features/cart/services/cart-sync', () => ({
   syncCartToCloud: vi.fn().mockResolvedValue(undefined),
 }));
 
-const { getCurrentPrices } = vi.hoisted(() => ({ getCurrentPrices: vi.fn() }));
-vi.mock('@/features/cart/services/cart-prices', () => ({ getCurrentPrices }));
+const { getCurrentPrices, getCartShippingRules } = vi.hoisted(() => ({
+  getCurrentPrices: vi.fn(),
+  getCartShippingRules: vi.fn(),
+}));
+vi.mock('@/features/cart/services/cart-prices', () => ({ getCurrentPrices, getCartShippingRules }));
+import { DEFAULT_SHIPPING_RULES } from '@/features/products/utils/shipping';
 
 const mockTiers = [
   { min: 1, max: 24, price: 10, noCustomisationPrice: 9.48 },
@@ -29,6 +33,7 @@ describe('CartContext & pricedItems', () => {
     vi.clearAllMocks();
     (idb.get as any).mockResolvedValue([]);
     getCurrentPrices.mockResolvedValue({});
+    getCartShippingRules.mockResolvedValue(DEFAULT_SHIPPING_RULES);
   });
 
   it('replaces stored prices with current ones, including for saved baskets without price breaks', async () => {

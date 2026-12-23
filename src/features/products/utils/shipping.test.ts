@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateShipping, getShippingRule } from './shipping';
+import { calculateShipping, DEFAULT_SHIPPING_RULES, getShippingRule, mergeShippingRules } from './shipping';
 import type { StoreProduct } from '../types/store-product';
 
 function createMockProduct(overrides: Partial<StoreProduct>): StoreProduct {
@@ -34,7 +34,61 @@ function createMockProduct(overrides: Partial<StoreProduct>): StoreProduct {
 }
 
 describe('shipping calculations', () => {
-  it('identifies Eco notebooks and prevents double counting with A5 notebooks category', () => {
+  it('charges £6.19 under 1kg, £7.21 under 5kg, and £15.75 under 20kg using real product weights', () => {
+    const notebook = createMockProduct({
+      id: 337,
+      name: 'Chelsea Leather A5 Notebook, Black',
+      weight: '0.243',
+      categories: [{ id: 19, name: 'A5 Notebooks', slug: 'a5-notebooks', link: '' }],
+    });
+
+    // 3 * 0.243 = 0.729 kg (< 1 kg)
+    expect(calculateShipping([{ product: notebook, quantity: 3 }])).toEqual({
+      cost: 6.19,
+      label: 'Shipping (Under 1kg)',
+    });
+
+    // 10 * 0.243 = 2.43 kg (1–5 kg)
+    expect(calculateShipping([{ product: notebook, quantity: 10 }])).toEqual({
+      cost: 7.21,
+      label: 'Shipping (Under 5kg)',
+    });
+
+    // 50 * 0.243 = 12.15 kg (5–20 kg)
+    expect(calculateShipping([{ product: notebook, quantity: 50 }])).toEqual({
+      cost: 15.75,
+      label: 'Shipping (Under 20kg)',
+    });
+  });
+
+  it('charges calculated weight rate between 20kg and 160kg (up to 16 boxes)', () => {
+    const a5Dpp = createMockProduct({
+      id: 957,
+      name: 'Richmond A5 Desk Diary, Day Per Page, Red',
+      weight: '0.5',
+      categories: [{ id: 164, name: 'A5 Diaries', slug: 'a5-diaries', link: '' }],
+    });
+
+    // 60 * 0.5 = 30 kg, 3 boxes
+    const res = calculateShipping([{ product: a5Dpp, quantity: 60 }]);
+    expect(res.label).toBe('Shipping (Calculated)');
+    expect(res.cost).toBeCloseTo(21.60, 1);
+  });
+
+  it('switches to £96 per pallet when weight exceeds 160kg or boxes exceed 16', () => {
+    const quartoWtv = createMockProduct({
+      id: 1024,
+      name: 'Graphic Prints Quarto Diary, Week to View, Full Colour',
+      weight: '0.6',
+      categories: [{ id: 170, name: 'Quarto Diaries', slug: 'quarto-diaries', link: '' }],
+    });
+
+    // 340 * 0.6 = 204 kg (> 160 kg), 17 boxes (> 16 boxes), 1 pallet
+    const res = calculateShipping([{ product: quartoWtv, quantity: 340 }]);
+    expect(res).toEqual({ cost: 96, label: 'Shipping (1 Pallet)' });
+  });
+
+  it('falls back to per-unit category weight when a product has no WooCommerce weight set', () => {
     const ecoProduct = createMockProduct({
       id: 1344,
       name: 'Ocean Clean Eco A5 Notebook, Sage Green',
@@ -47,74 +101,45 @@ describe('shipping calculations', () => {
     const rule = getShippingRule(ecoProduct);
     expect(rule).toEqual({ unitsPerBox: 30, boxWeight: 7.46, boxesPerPallet: 84 });
 
-    // 50 notebooks = 2 boxes = 14.92 kg (< 20 kg minimum threshold)
-    const res50 = calculateShipping([{ product: ecoProduct, quantity: 50 }]);
-    expect(res50).toEqual({ cost: 15.75, label: 'Shipping (Minimum)' });
-
-    // 100 notebooks = 4 boxes = 29.84 kg (> 20 kg threshold -> calculated)
+    // 100 * (7.46 / 30) = 24.87 kg -> calculated rate
     const res100 = calculateShipping([{ product: ecoProduct, quantity: 100 }]);
     expect(res100.label).toBe('Shipping (Calculated)');
-    expect(res100.cost).toBeCloseTo(21.50, 1);
+    expect(res100.cost).toBeCloseTo(18.61, 1);
   });
 
-  it('correctly maps A5 Diaries with Day Per Page layout', () => {
-    const a5Dpp = createMockProduct({
-      id: 957,
-      name: 'Richmond A5 Desk Diary, Day Per Page, White Pages, Red',
-      categories: [
-        { id: 164, name: 'A5 Diaries', slug: 'a5-diaries', link: '' },
-      ],
+  it('handles lightweight custom gifts without a category rule using real product weight', () => {
+    const cardHolder = createMockProduct({
+      id: 3618,
+      name: 'Dorchester Multi Purpose Card Holder, Black',
+      weight: '0.016',
+      categories: [{ id: 178, name: 'Card Holders', slug: 'card-holders', link: '' }],
     });
 
-    const rule = getShippingRule(a5Dpp);
-    expect(rule).toEqual({ unitsPerBox: 20, boxWeight: 10, boxesPerPallet: 84 });
-
-    // 50 units = 3 boxes = 30 kg
-    const res = calculateShipping([{ product: a5Dpp, quantity: 50 }]);
-    expect(res.label).toBe('Shipping (Calculated)');
-    expect(res.cost).toBeCloseTo(21.60, 1);
+    // 10 * 0.016 = 0.16 kg (< 1 kg)
+    expect(calculateShipping([{ product: cardHolder, quantity: 10 }])).toEqual({
+      cost: 6.19,
+      label: 'Shipping (Under 1kg)',
+    });
   });
 
-  it('correctly maps A5 Diaries with Week to View layout', () => {
-    const a5Wtv = createMockProduct({
-      id: 984,
-      name: 'Richmond A5 Desk Diary, Week to View, Red',
-      categories: [
-        { id: 164, name: 'A5 Diaries', slug: 'a5-diaries', link: '' },
-      ],
+  it('respects editable rules from WordPress', () => {
+    const customRules = mergeShippingRules({ tier1Price: 8.5, palletPrice: 110, maxParcelBoxes: 12 });
+    expect(customRules.tier1Price).toBe(8.5);
+    expect(customRules.palletPrice).toBe(110);
+    expect(customRules.tier2Price).toBe(DEFAULT_SHIPPING_RULES.tier2Price);
+
+    const cardHolder = createMockProduct({ id: 3618, weight: '0.016' });
+    expect(calculateShipping([{ product: cardHolder, quantity: 1 }], [], customRules)).toEqual({
+      cost: 8.5,
+      label: 'Shipping (Under 1kg)',
     });
-
-    const rule = getShippingRule(a5Wtv);
-    expect(rule).toEqual({ unitsPerBox: 20, boxWeight: 11.6, boxesPerPallet: 84 });
-
-    // 50 units = 3 boxes = 34.8 kg
-    const res = calculateShipping([{ product: a5Wtv, quantity: 50 }]);
-    expect(res.label).toBe('Shipping (Calculated)');
-    expect(res.cost).toBeCloseTo(24.40, 1);
-  });
-
-  it('correctly maps Quarto Diaries', () => {
-    const quartoWtv = createMockProduct({
-      id: 1024,
-      name: 'Graphic Prints Quarto Diary, Week to View, Full Colour',
-      categories: [
-        { id: 170, name: 'Quarto Diaries', slug: 'quarto-diaries', link: '' },
-      ],
-    });
-
-    const rule = getShippingRule(quartoWtv);
-    expect(rule).toEqual({ unitsPerBox: 20, boxWeight: 12.7, boxesPerPallet: 54 });
-
-    // 50 units = 3 boxes = 38.1 kg
-    const res = calculateShipping([{ product: quartoWtv, quantity: 50 }]);
-    expect(res.label).toBe('Shipping (Calculated)');
-    expect(res.cost).toBeCloseTo(26.32, 1);
   });
 
   it('applies free shipping for abbeygate100 coupon', () => {
     const a4Product = createMockProduct({
       id: 1804,
       name: 'Richmond A4 Desk Diary, Day Per Page, Red',
+      weight: '1.1',
       categories: [{ id: 172, name: 'A4 Diaries', slug: 'a4-diaries', link: '' }],
     });
 

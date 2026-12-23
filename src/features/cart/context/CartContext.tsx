@@ -3,9 +3,9 @@
 import { createContext, useContext, useState, useCallback, useMemo, useEffect, useRef, ReactNode } from 'react';
 import type { LogoCustomization } from '@/features/products/types/store-product';
 import type { StoreProduct, PriceTier } from '@/features/products/types/store-product';
-import { calculateShipping } from '@/features/products/utils/shipping';
+import { calculateShipping, DEFAULT_SHIPPING_RULES, type ShippingRules } from '@/features/products/utils/shipping';
 import { calculateOrderVat } from '@/features/checkout/utils/woo-order-lines';
-import { getCurrentPrices, type CurrentPrices } from '../services/cart-prices';
+import { getCartShippingRules, getCurrentPrices, type CurrentPrices } from '../services/cart-prices';
 import { calculateProductPrice, CUSTOMIZATION_MIN_QTY, getCornerEdgesPricing, isUvOnlyProduct, getBrandingSetupFee } from '@/features/products/utils/pricing';
 import * as idb from '@/lib/idb';
 import toast from 'react-hot-toast';
@@ -37,6 +37,7 @@ export interface CartItem {
   attributes?: { name: string; value: string }[];
   customization?: LogoCustomization;
   categorySlugs?: string[];
+  weight?: string | number;
   
   colourGroupId?: string;
   colour?: { name: string; slug: string; hex: string };
@@ -100,6 +101,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [currentPrices, setCurrentPrices] = useState<Record<string, CurrentPrices>>({});
+  const [shippingRules, setShippingRules] = useState<ShippingRules>(DEFAULT_SHIPPING_RULES);
   const requestedPricesRef = useRef(new Set<string>());
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -168,6 +170,14 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       }
     };
   }, [items, hydrated]);
+
+  // Fetch live editable shipping rules from WordPress (WooCommerce -> Shipping Rules).
+  useEffect(() => {
+    if (!hydrated) return;
+    getCartShippingRules()
+      .then((rules) => setShippingRules(rules))
+      .catch(() => {});
+  }, [hydrated]);
 
   // Stored baskets carry the prices from when items were added, and re-added saved baskets have no
   // quantity breaks. Load current prices so the basket always agrees with the checkout quote.
@@ -348,6 +358,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const { cost: shippingCost, label: shippingLabel } = useMemo(() => {
     const shippingItems = pricedItems.map((item) => ({
       product: {
+        weight: item.weight,
         categories: (item.categorySlugs ?? []).map((slug) => ({
           id: 0,
           name: slug,
@@ -357,9 +368,9 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       } as StoreProduct,
       quantity: item.quantity,
     }));
-    const result = calculateShipping(shippingItems);
+    const result = calculateShipping(shippingItems, [], shippingRules);
     return { ...result, cost: Number(result.cost.toFixed(2)) };
-  }, [pricedItems]);
+  }, [pricedItems, shippingRules]);
 
   const vatCost = useMemo(
     () => calculateOrderVat(pricedItems, shippingCost),
