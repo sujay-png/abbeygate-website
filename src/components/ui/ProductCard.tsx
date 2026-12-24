@@ -17,6 +17,8 @@ interface ProductCardProps {
   href?: string;
   compact?: boolean;
   showBelowVatLabel?: boolean;
+  /** Price block to show instead of the default price range. */
+  price?: React.ReactNode;
 }
 
 export const ProductCard = ({
@@ -31,6 +33,7 @@ export const ProductCard = ({
   href = "#",
   compact = false,
   showBelowVatLabel = true,
+  price,
 }: ProductCardProps) => {
   return (
     <Link href={href} className="group flex flex-col bg-[var(--brand-cream)] rounded-xl border border-gray-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)] overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
@@ -69,7 +72,7 @@ export const ProductCard = ({
           {description}
         </p>
         <div className="mt-auto">
-          {baseAmount !== undefined && baseAmount > 0 && (
+          {price ?? (baseAmount !== undefined && baseAmount > 0 && (
             <PriceDisplay
               amount={baseAmount}
               minAmount={minAmount}
@@ -77,7 +80,7 @@ export const ProductCard = ({
               standardMinAmount={standardMinAmount}
               showBelowVatLabel={showBelowVatLabel}
             />
-          )}
+          ))}
         </div>
       </div>
     </Link>

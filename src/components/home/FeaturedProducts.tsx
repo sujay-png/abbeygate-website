@@ -5,6 +5,8 @@ import { ArrowIcon } from "../ui/ArrowIcon";
 import { ProductScroller } from "./ProductScroller";
 import { getFeaturedStoreProducts } from "@/features/products/services/store-products";
 import { getProductPriceRangeMap } from "@/features/products/services/pricing";
+import { ListingPrice } from "@/features/products/components/ListingPrice";
+import { toListingProduct } from "@/features/products/services/filter-helpers";
 import { getListingPrices, stripHtml } from "@/features/products/utils/product-helpers";
 
 export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: string }) => {
@@ -48,10 +50,8 @@ export const FeaturedProducts = async ({ title = "Best Sellers" }: { title?: str
                 <ProductCard
                   title={product.name}
                   description={stripHtml(product.short_description)}
-                  baseAmount={getListingPrices(product).amount}
-                  minAmount={getListingPrices(product).minAmount}
+                  price={<ListingPrice product={toListingProduct(product)} />}
                   standardAmount={getListingPrices(product).standardAmount}
-                  standardMinAmount={getListingPrices(product).standardMinAmount}
                   imageUrl={product.images[0]?.thumbnail || product.images[0]?.src}
                   href={`/product/${product.slug}`}
                 />
