@@ -8,9 +8,9 @@ export const CategoryPageSkeleton = () => {
       <ScrollToTop />
       <Breadcrumb paths={[{ label: 'Home', href: '/' }, { label: 'Loading...' }]} />
 
-      <Container className="py-8">
-        <div className="mb-8">
-          <div className="h-10 w-1/3 bg-gray-200 animate-pulse rounded mb-4" />
+      <Container className="pt-2 pb-8 md:pt-3">
+        <div className="mb-4 md:mb-5">
+          <div className="h-10 w-1/3 bg-gray-200 animate-pulse rounded mb-2" />
           <div className="h-4 w-2/3 bg-gray-100 animate-pulse rounded" />
         </div>
 

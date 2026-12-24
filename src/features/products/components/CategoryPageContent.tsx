@@ -67,9 +67,9 @@ export const CategoryPageContent = ({
     <div className="bg-brand-cream min-h-screen">
       <Breadcrumb paths={[{ label: 'Home', href: '/' }, ...breadcrumbItems]} />
 
-      <Container className="py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-extrabold text-brand-primary-dark mb-4 leading-tight tracking-tight">
+      <Container className="pt-2 pb-8 md:pt-3">
+        <div className="mb-4 md:mb-5">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-brand-primary-dark mb-2 leading-tight tracking-tight">
             {title}
           </h1>
           {description && <ExpandableDescription description={description} />}

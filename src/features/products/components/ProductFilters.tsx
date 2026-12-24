@@ -301,7 +301,7 @@ const ProductFiltersInner = ({
       
       {/* Mobile Layout */}
       <div className="md:hidden">
-        <div className="flex items-center justify-between gap-4 px-4 py-4">
+        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
           <h3 className="text-lg font-semibold text-brand-primary-dark m-0">Products</h3>
           <span className="text-sm text-brand-grey font-medium whitespace-nowrap">
             {resultCount ?? products.length} results
@@ -358,14 +358,16 @@ const ProductFiltersInner = ({
         </div>
 
         {/* Mobile Active Filters */}
-        <div className="px-4 py-4">
-          {activeCount > 0 && activeFiltersMarkup}
-        </div>
+        {activeCount > 0 && (
+          <div className="px-4 py-3">
+            {activeFiltersMarkup}
+          </div>
+        )}
       </div>
 
       {/* Desktop Layout */}
       <div className="hidden md:block">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-2.5">
           <h3 className="text-lg font-semibold text-brand-primary-dark m-0">Filters</h3>
           {activeFiltersMarkup}
           <span className="text-sm text-brand-grey font-medium">
