@@ -65,7 +65,7 @@ export const CategoryPageContent = ({
 
   return (
     <div className="bg-brand-cream min-h-screen">
-      <Breadcrumb paths={[{ label: 'Home', href: '/' }, ...breadcrumbItems]} />
+      <Breadcrumb paths={[{ label: 'Home', href: '/' }, ...breadcrumbItems]} maxWidthClass="max-w-[1800px]" />
 
       <Container className="pt-2 pb-8 md:pt-3">
         <div className="mb-4 md:mb-5">

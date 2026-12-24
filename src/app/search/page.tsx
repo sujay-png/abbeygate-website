@@ -69,11 +69,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   return (
     <div className="bg-brand-cream min-h-screen">
       <SearchTracker searchTerm={query} totalResultsCount={searchedProducts.length} products={filteredProducts} />
-      <Breadcrumb paths={[{ label: 'Home', href: '/' }, { label: 'Search Results' }]} />
+      <Breadcrumb paths={[{ label: 'Home', href: '/' }, { label: 'Search Results' }]} maxWidthClass="max-w-[1800px]" />
 
-      <Container className="py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-extrabold text-brand-body mb-4">
+      <Container className="pt-2 pb-8 md:pt-3">
+        <div className="mb-4 md:mb-5">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-brand-body mb-2 leading-tight tracking-tight">
             Search Results
           </h1>
           {searchedProducts.length > 0 && (

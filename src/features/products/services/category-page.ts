@@ -88,7 +88,7 @@ export async function loadCategoryPageData(path: string) {
     .filter((item): item is { label: string; href?: string } => item !== null);
 
   let description = wooCategory?.description || route.description || '';
-  if (description && !description.includes('<p>') && !description.includes('<h')) {
+  if (description && !/<(p|div|h[1-6]|ul|ol|section)[\s>]/i.test(description)) {
     // WordPress often returns raw text with \r\n for category descriptions
     description = description
       .split(/\r?\n\r?\n/)

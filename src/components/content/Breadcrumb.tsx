@@ -11,9 +11,11 @@ export interface BreadcrumbItem {
 interface BreadcrumbProps {
   paths: BreadcrumbItem[];
   className?: string;
+  /** Match the page content's width so the trail lines up with the heading. */
+  maxWidthClass?: string;
 }
 
-export function Breadcrumb({ paths, className = '' }: BreadcrumbProps) {
+export function Breadcrumb({ paths, className = '', maxWidthClass = 'max-w-[1500px]' }: BreadcrumbProps) {
   if (!paths || paths.length === 0) return null;
 
   // Find previous level for mobile back link (last ancestor with an href before current page)
@@ -53,7 +55,7 @@ export function Breadcrumb({ paths, className = '' }: BreadcrumbProps) {
 
   return (
     <div className={`py-3 md:py-4 bg-brand-cream ${className}`}>
-      <Container maxWidthClass="max-w-[1500px]">
+      <Container maxWidthClass={maxWidthClass}>
         {/* Desktop View: Full canonical breadcrumb trail */}
         <nav aria-label="Breadcrumb" className="hidden md:block">
           <ol className="flex items-center flex-wrap gap-y-1 text-sm">

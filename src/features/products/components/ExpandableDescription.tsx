@@ -19,14 +19,14 @@ export const ExpandableDescription = ({ description, limit = 450 }: ExpandableDe
   if (!isLong) {
     return (
       <div
-        className="prose prose-sm text-brand-body max-w-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>p]:mb-2 [&>p]:leading-relaxed"
+        className="prose prose-sm text-brand-body max-w-full [&_div]:my-0 [&_p]:mt-0 [&_p]:mb-2 [&_p:empty]:hidden [&_div:empty]:hidden [&_:last-child]:mb-0 [&_p]:leading-relaxed"
         dangerouslySetInnerHTML={{ __html: description }}
       />
     );
   }
 
   return (
-    <div className="prose prose-sm text-brand-body max-w-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&>p]:mb-2 [&>p]:leading-relaxed">
+    <div className="prose prose-sm text-brand-body max-w-full [&_div]:my-0 [&_p]:mt-0 [&_p]:mb-2 [&_p:empty]:hidden [&_div:empty]:hidden [&_:last-child]:mb-0 [&_p]:leading-relaxed">
       {!isExpanded ? (
         <p>
           {plainText.slice(0, limit)}...{' '}

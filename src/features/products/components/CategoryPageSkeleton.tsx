@@ -6,7 +6,7 @@ export const CategoryPageSkeleton = () => {
   return (
     <div className="bg-brand-cream min-h-screen">
       <ScrollToTop />
-      <Breadcrumb paths={[{ label: 'Home', href: '/' }, { label: 'Loading...' }]} />
+      <Breadcrumb paths={[{ label: 'Home', href: '/' }, { label: 'Loading...' }]} maxWidthClass="max-w-[1800px]" />
 
       <Container className="pt-2 pb-8 md:pt-3">
         <div className="mb-4 md:mb-5">
