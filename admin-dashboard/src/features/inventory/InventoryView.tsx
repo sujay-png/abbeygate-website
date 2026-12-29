@@ -107,7 +107,7 @@ export function InventoryView({
     setFDesc(p.description);
     setFPrice(String(p.price));
     setFSku(p.sku);
-    setFStockQty(String(p.stockQty));
+    setFStockQty(String(p.stockQty ?? 0));
     setFLowAt(String(p.lowStockAt));
     setFCategory(p.category);
     setFBrand(p.brand);
@@ -199,7 +199,7 @@ export function InventoryView({
   };
 
   const stepStock = (p: Product, delta: number) => {
-    const nextQty = Math.max(0, p.stockQty + delta);
+    const nextQty = Math.max(0, (p.stockQty ?? 0) + delta);
     if (nextQty === p.stockQty) return;
     confirmAction({
       title: "Update Stock?",
@@ -245,7 +245,7 @@ export function InventoryView({
           `"${p.name.replace(/"/g, '""')}"`,
           p.sku,
           p.price,
-          p.stockQty,
+          p.stockQty ?? "",
           `"${p.category}"`,
           `"${p.brand}"`,
           p.status,

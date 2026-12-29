@@ -8,10 +8,13 @@ export async function POST(req: Request) {
       name: String(body.name || "").trim(),
       sku: String(body.sku || "").trim(),
       regular_price: String(body.price ?? "0"),
-      manage_stock: true,
-      stock_quantity: Number(body.stockQty ?? 0),
-      stock_status: Number(body.stockQty ?? 0) > 0 ? "instock" : "outofstock",
-      low_stock_amount: Number(body.lowStockAt ?? 10),
+      ...(body.stockQty === null || body.stockQty === undefined
+        ? {}
+        : {
+            manage_stock: true,
+            stock_quantity: Number(body.stockQty),
+            low_stock_amount: Number(body.lowStockAt ?? 10),
+          }),
       status: body.status === "publish" ? "publish" : "draft",
       short_description: String(body.description || ""),
       categories: body.categoryId ? [{ id: Number(body.categoryId) }] : undefined,

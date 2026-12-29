@@ -14,7 +14,9 @@ import {
   List,
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import { formatGBP, getStockMeta, parseCsvLine } from "@/data/seed";
+import { formatGBP, getStockMeta } from "@/data/seed";
+import { ImportModal } from "@/features/inventory/ImportModal";
+import { toCsv } from "@/lib/import/product-import";
 import { Badge, Card } from "@/components/ui/Primitives";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import type { Product } from "@/types/admin";
@@ -36,8 +38,6 @@ export function ManageProductsView({
   const [brandFilter, setBrandFilter] = useState("");
 
   const [importOpen, setImportOpen] = useState(false);
-  const [importName, setImportName] = useState("");
-  const [importRows, setImportRows] = useState<Array<Omit<Product, "id">>>([]);
 
   const nonTrash = state.products.filter((p) => p.status !== "trash");
 
@@ -70,11 +70,11 @@ export function ManageProductsView({
   } = usePagination(filtered, 12);
 
   const stepStock = (p: Product, delta: number) => {
-    const nextQty = Math.max(0, p.stockQty + delta);
+    const nextQty = Math.max(0, (p.stockQty ?? 0) + delta);
     if (nextQty === p.stockQty) return;
     confirmAction({
       title: "Update Stock?",
-      message: `Change stock for "${p.name}" from ${p.stockQty} to ${nextQty}?`,
+      message: `Change stock for "${p.name}" from ${p.stockQty ?? "not tracked"} to ${nextQty}?`,
       confirmLabel: "Update",
       onConfirm: async () => {
         if (isLive) {
@@ -235,22 +235,12 @@ export function ManageProductsView({
   };
 
   const exportCsv = () => {
-    const lines = [
-      "Name,SKU,Price,Stock,Category,Brand,Status",
-      ...filtered.map((p) =>
-        [
-          `"${p.name.replace(/"/g, '""')}"`,
-          p.sku,
-          p.price,
-          p.stockQty,
-          `"${p.category}"`,
-          `"${p.brand}"`,
-          p.status,
-        ].join(","),
-      ),
-    ];
+    const csv = toCsv([
+      ["Name", "SKU", "Price", "Stock", "Category", "Brand", "Status"],
+      ...filtered.map((p) => [p.name, p.sku, p.price, p.stockQty ?? "", p.category, p.brand, p.status]),
+    ]);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     a.download = "abbeygate-products.csv";
     a.click();
     notify("Exported CSV.");
@@ -465,11 +455,7 @@ export function ManageProductsView({
             />
             <button
               type="button"
-              onClick={() => {
-                setImportName("");
-                setImportRows([]);
-                setImportOpen(true);
-              }}
+              onClick={() => setImportOpen(true)}
               className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-[#d4cfc7] bg-white px-3 text-xs font-bold text-brand-primary-dark hover:bg-brand-tint"
             >
               <Upload size={13} /> Import
@@ -551,7 +537,7 @@ export function ManageProductsView({
                             −
                           </button>
                           <span className="min-w-[34px] text-center text-[13px] font-bold">
-                            {p.stockQty}
+                            {p.stockQty ?? "—"}
                           </span>
                           <button
                             type="button"
@@ -669,7 +655,7 @@ export function ManageProductsView({
                           −
                         </button>
                         <span className="min-w-[28px] text-center text-xs font-bold">
-                          {p.stockQty}
+                          {p.stockQty ?? "—"}
                         </span>
                         <button
                           type="button"
@@ -707,130 +693,7 @@ export function ManageProductsView({
         )}
       </Card>
 
-      {importOpen ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-brand-body/50 p-4">
-          <div className="w-full max-w-md rounded-[6px] border border-[#dad5cc] bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-brand-primary-dark">
-              Import Products (CSV)
-            </h3>
-            <p className="mt-1 mb-3 text-xs text-brand-grey">
-              Name, SKU, Price, Stock, Category, Brand, Status
-            </p>
-            <label className="block cursor-pointer">
-              <div className="grid h-24 place-items-center rounded-[5px] border-2 border-dashed border-[#c8c1b6] bg-brand-cream text-xs font-bold text-brand-primary">
-                {importName || "Choose .csv file"}
-              </div>
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                className="sr-only"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  const r = new FileReader();
-                  r.onload = () => {
-                    const lines = String(r.result || "")
-                      .split(/\r?\n/)
-                      .map((l) => l.trim())
-                      .filter(Boolean);
-                    const dataLines =
-                      lines.length > 1 && lines[0].toLowerCase().includes("name")
-                        ? lines.slice(1)
-                        : lines;
-                    const parsed: Array<Omit<Product, "id">> = dataLines
-                      .map((line) => {
-                        const [name, sku, price, stock, category, brand, status] =
-                          parseCsvLine(line);
-                        if (!name) return null;
-                        return {
-                          name,
-                          sku: sku || "",
-                          price: Number(price || 0),
-                          stockQty: Number(stock || 0),
-                          lowStockAt: 10,
-                          category: category || "",
-                          brand: brand || "",
-                          tags: [],
-                          attributes: {},
-                          status: (status || "").toLowerCase().includes("pub")
-                            ? "publish"
-                            : "draft",
-                          description: "",
-                          image: "",
-                        } as Omit<Product, "id">;
-                      })
-                      .filter((x): x is Omit<Product, "id"> => x !== null);
-                    setImportName(f.name);
-                    setImportRows(parsed);
-                  };
-                  r.readAsText(f);
-                }}
-              />
-            </label>
-            <div className="mt-4 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  const sample =
-                    "Name,SKU,Price,Stock,Category,Brand,Status\nRichmond A5 Diary 2027,RM-A5-27,14.50,40,Diaries,Richmond,draft\n";
-                  const a = document.createElement("a");
-                  a.href = URL.createObjectURL(
-                    new Blob([sample], { type: "text/csv" }),
-                  );
-                  a.download = "abbeygate-sample.csv";
-                  a.click();
-                }}
-                className="text-xs text-brand-primary underline"
-              >
-                Sample CSV
-              </button>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setImportOpen(false)}
-                  className="h-9 rounded-[5px] border border-[#d4cfc7] px-3 text-xs font-bold text-brand-primary-dark"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={importRows.length === 0}
-                  onClick={() => {
-                    const rowsToAdd = [...importRows];
-                    setImportOpen(false);
-                    confirmAction({
-                      title: "Import Products?",
-                      message: `Import ${rowsToAdd.length} product(s) from CSV?`,
-                      confirmLabel: "Import",
-                      onConfirm: async () => {
-                        if (isLive) {
-                          for (const row of rowsToAdd) {
-                            await fetch("/api/products", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify(row),
-                            });
-                          }
-                        }
-                        setState((prev) => {
-                          let nextId =
-                            Math.max(6700, ...prev.products.map((x) => x.id)) + 1;
-                          const added = rowsToAdd.map((p) => ({ id: nextId++, ...p }));
-                          return { ...prev, products: [...added, ...prev.products] };
-                        });
-                        notify(`Imported ${rowsToAdd.length} product(s).`);
-                      },
-                    });
-                  }}
-                  className="h-9 rounded-[5px] bg-brand-primary px-3 text-xs font-bold text-white disabled:opacity-50"
-                >
-                  Continue
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {importOpen ? <ImportModal onClose={() => setImportOpen(false)} /> : null}
     </div>
   );
 }

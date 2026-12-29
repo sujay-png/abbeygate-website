@@ -14,17 +14,16 @@ Runs at **http://localhost:3001** (separate from the main storefront on port `30
 - `src/components/layout/AdminShell.tsx` — Plum sidebar (6 tabs), responsive drawer, topbar, toast
 - `src/components/ui/Primitives.tsx` — Shared `Badge` & `Card`
 - `src/features/overview/OverviewView.tsx` — Low-stock alerts, recent orders, quick actions
-- `src/features/inventory/InventoryView.tsx` — Unified Products, inline `− / +` stock counter, CSV import/export, All-in-One Add/Edit Product form (with inline `+ New` Category/Brand/Attribute), and Organise tab (Categories, Brands, Attributes, Tags)
+- `src/features/inventory/InventoryView.tsx` — Unified Products, inline `− / +` stock counter, CSV export, All-in-One Add/Edit Product form (with inline `+ New` Category/Brand/Attribute), and Organise tab (Categories, Brands, Attributes, Tags)
+- `src/features/inventory/ImportModal.tsx` + `src/lib/import/` — CSV import. Updates existing products by SKU (never creates), with preview and undo file
+- `src/proxy.ts` — Sign-in. Production needs `ADMIN_USERNAME` and `ADMIN_PASSWORD`
 - `src/features/orders/OrdersView.tsx` — Orders & Tracking assignment modal (Royal Mail / DPD / DHL / Evri / Courier)
 - `src/features/coupons/CouponsView.tsx` — Coupon generator & assignment (Everyone / Category / Customer Email)
 - `src/features/enquiries/EnquiriesView.tsx` — Bespoke & quote enquiries
 - `src/features/tickets/TicketsView.tsx` — Support tickets
-- `src/context/AdminStoreContext.tsx` — `localStorage` state (safe demo mode, zero live API calls)
+- `src/context/AdminStoreContext.tsx` — live WooCommerce data when API keys are set (**edits change the live store**), seed data otherwise
 - `src/data/seed.ts` — Seed data & CSV/stock helpers
 - `src/types/admin.ts` — TypeScript domain types
 
-## Important note before merging into the main repo
-Root `tsconfig.json` includes `**/*.ts` / `**/*.tsx` and only excludes `node_modules` and `backups`. Root `eslint.config.mjs` also scans subfolders by default.
-Ask your lead to either:
-1. Move `admin-dashboard/` into its own Git repo, **or**
-2. Add `"admin-dashboard"` to root `tsconfig.json` `exclude` and `eslint.config.mjs` `globalIgnores`.
+## Repo layout
+This is a separate app inside the storefront repo. The root `tsconfig.json` and `eslint.config.mjs` exclude it.

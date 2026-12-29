@@ -46,7 +46,7 @@ export function AdminShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const lowCount = state.products.filter(
-    (p) => p.status !== "trash" && getStockMeta(p).key !== "ok",
+    (p) => p.status !== "trash" && ["low", "out"].includes(getStockMeta(p).key),
   ).length;
   const procOrders = state.orders.filter((o) =>
     ACTIVE_ORDER_SLUGS.has(o.status),

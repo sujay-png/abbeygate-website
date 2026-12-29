@@ -115,7 +115,7 @@ function mapProduct(p: WcProduct): Product {
         ? p.stock_quantity
         : p.stock_status === "outofstock"
           ? 0
-          : 25,
+          : null,
     lowStockAt: typeof p.low_stock_amount === "number" ? p.low_stock_amount : 10,
     category: p.categories?.[0]?.name || "",
     brand: p.brands?.[0]?.name || "",

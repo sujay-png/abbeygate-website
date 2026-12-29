@@ -14,6 +14,24 @@ function readImage(file: File | undefined, cb: (dataUrl: string) => void) {
   r.readAsDataURL(file);
 }
 
+type DrawerValues = Pick<
+  Product,
+  "name" | "sku" | "price" | "stockQty" | "lowStockAt" | "category" | "brand" | "attributes" | "status" | "description"
+> & { categoryId?: number; brandId?: number };
+
+/** Send only edited fields, so saving never rewrites values the drawer shows in simplified form. */
+function changedOnly(before: Product, after: DrawerValues, wcAttributes: unknown[]) {
+  const body: Record<string, unknown> = { status: after.status };
+  for (const key of ["name", "sku", "price", "lowStockAt", "description"] as const) {
+    if (after[key] !== before[key]) body[key] = after[key];
+  }
+  if (after.stockQty !== null && after.stockQty !== before.stockQty) body.stockQty = after.stockQty;
+  if (after.category !== before.category) body.categoryId = after.categoryId;
+  if (after.brand !== before.brand) body.brandId = after.brandId;
+  if (JSON.stringify(after.attributes) !== JSON.stringify(before.attributes)) body.wcAttributes = wcAttributes;
+  return body;
+}
+
 export function ProductDrawer({
   open,
   product,
@@ -44,7 +62,7 @@ export function ProductDrawer({
       setDescription(product.description || "");
       setPrice(String(product.price));
       setSku(product.sku || "");
-      setStockQty(String(product.stockQty ?? 0));
+      setStockQty(product.stockQty === null ? "" : String(product.stockQty));
       setLowStockAt(String(product.lowStockAt ?? 10));
       setCategory(product.category || "");
       setBrand(product.brand || "");
@@ -78,7 +96,7 @@ export function ProductDrawer({
   if (!open) return null;
 
   const stockHint = getStockMeta({
-    stockQty: Number(stockQty || 0),
+    stockQty: stockQty === "" ? null : Number(stockQty),
     lowStockAt: Number(lowStockAt || 10),
   });
 
@@ -109,7 +127,7 @@ export function ProductDrawer({
       name: cleanName,
       sku: sku.trim(),
       price: numPrice,
-      stockQty: Math.max(0, Number(stockQty || 0)),
+      stockQty: stockQty === "" ? null : Math.max(0, Number(stockQty)),
       lowStockAt: Math.max(0, Number(lowStockAt || 10)),
       category,
       categoryId: catObj ? Number(catObj.id) || undefined : undefined,
@@ -143,6 +161,8 @@ export function ProductDrawer({
           const wcAttributes = Object.entries(snap.attributes)
             .filter(([, opts]) => opts.length > 0)
             .map(([n, options]) => ({
+              // Without the ID, WooCommerce creates a separate attribute that the shop filters ignore.
+              id: Number(state.attributes.find((a) => a.name === n)?.id) || undefined,
               name: n,
               options,
               visible: true,
@@ -151,7 +171,7 @@ export function ProductDrawer({
           const res = await fetch(endpoint, {
             method: snap.editId ? "PUT" : "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...snap, wcAttributes }),
+            body: JSON.stringify(product ? changedOnly(product, snap, wcAttributes) : { ...snap, wcAttributes }),
           });
           if (!res.ok) throw new Error("Failed to save product in WordPress.");
           const json = (await res.json()) as { id?: number };

@@ -21,7 +21,12 @@ export async function PUT(
       payload.stock_status = Number(body.stockQty) > 0 ? "instock" : "outofstock";
     }
     if (body.lowStockAt !== undefined) payload.low_stock_amount = Number(body.lowStockAt);
-    if (body.categoryId) payload.categories = [{ id: Number(body.categoryId) }];
+    if (body.categoryId) {
+      // The dashboard edits the first category only. Keep the rest, which drive the storefront menus.
+      const current = await wcFetch<{ categories?: Array<{ id: number }> }>(`/products/${id}`);
+      const others = (current.categories || []).slice(1).map((c) => c.id);
+      payload.categories = [...new Set([Number(body.categoryId), ...others])].map((cid) => ({ id: cid }));
+    }
     if (body.brandId) payload.brands = [{ id: Number(body.brandId) }];
     if (Array.isArray(body.wcAttributes)) payload.attributes = body.wcAttributes;
 

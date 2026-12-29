@@ -14,6 +14,9 @@ export function formatGBP(value: number | null | undefined): string {
 }
 
 export function getStockMeta(product: Pick<Product, "stockQty" | "lowStockAt">) {
+  if (product.stockQty === null) {
+    return { key: "untracked" as const, label: "Stock not tracked", tone: "neutral" as const };
+  }
   const qty = Number(product.stockQty ?? 0);
   const low = Number(product.lowStockAt ?? 10);
   if (qty <= 0) return { key: "out" as const, label: "Out of stock", tone: "danger" as const };

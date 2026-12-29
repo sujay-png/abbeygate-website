@@ -5,7 +5,8 @@ export interface Product {
   name: string;
   sku: string;
   price: number;
-  stockQty: number;
+  /** null when WooCommerce is not tracking stock for this product. */
+  stockQty: number | null;
   lowStockAt: number;
   category: string;
   brand: string;
