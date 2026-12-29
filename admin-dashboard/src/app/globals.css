@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  /* Crisp Abbeygate England palette */
+  --brand-primary: #4b2255;
+  --brand-primary-dark: #2c1433;
+  --brand-cream: #f6f4ef;
+  --brand-gold: #c9a63f;
+  --brand-soft: #bcd4d4;
+  --brand-tint: #eef5f5;
+  --brand-accent: #275252;
+  --brand-body: #1d1520;
+  --brand-grey: #5a5d63;
+  --brand-border: #dad5cc;
+
+  --background: var(--brand-cream);
+  --foreground: var(--brand-body);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-brand-primary: #4b2255;
+  --color-brand-primary-dark: #2c1433;
+  --color-brand-cream: #f6f4ef;
+  --color-brand-gold: #c9a63f;
+  --color-brand-soft: #bcd4d4;
+  --color-brand-tint: #eef5f5;
+  --color-brand-accent: #275252;
+  --color-brand-body: #1d1520;
+  --color-brand-grey: #5a5d63;
+  --font-sans: var(--font-josefin-sans), sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--brand-cream);
+    color: var(--brand-body);
+    font-family: var(--font-josefin-sans), sans-serif;
+    line-height: 1.45;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
