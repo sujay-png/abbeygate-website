@@ -1,23 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE, isLoginConfigured, isValidSession } from "@/lib/session";
 
 /**
- * This app can edit the live store, so it must never be reachable without a password.
- * Local development is open unless a password is set. A production build without one refuses to run.
+ * This app can edit the live store, so every page and API route needs a staff sign-in.
+ * Without the login settings, a production build refuses to run and local development stays open.
  */
 export function proxy(request: NextRequest) {
-  const user = process.env.ADMIN_USERNAME;
-  const password = process.env.ADMIN_PASSWORD;
-  if (!user || !password) {
+  if (!isLoginConfigured()) {
     if (process.env.NODE_ENV !== "production") return NextResponse.next();
-    return new NextResponse("Set ADMIN_USERNAME and ADMIN_PASSWORD to use the admin dashboard.", { status: 503 });
+    return new NextResponse("Set WP_HEADLESS_SECRET and SESSION_SECRET to use the admin dashboard.", { status: 503 });
   }
 
-  const expected = `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`;
-  if (request.headers.get("authorization") === expected) return NextResponse.next();
-  return new NextResponse("Sign in required.", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Abbeygate Admin", charset="UTF-8"' },
-  });
+  const { pathname } = request.nextUrl;
+  if (pathname === "/login" || pathname === "/api/auth/login") return NextResponse.next();
+  if (isValidSession(request.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Your session has expired. Sign in again." }, { status: 401 });
+  }
+  return NextResponse.redirect(new URL("/login", request.url));
 }
 
-export const config = { matcher: "/((?!_next/static|_next/image|favicon.ico).*)" };
+export const config = { matcher: "/((?!_next/static|_next/image|favicon.ico|images/logo/).*)" };

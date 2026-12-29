@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import {
   LayoutDashboard,
+  LogOut,
   Package,
   FolderTree,
   Truck,
@@ -98,6 +99,13 @@ export function AdminShell({
 
   const meta = VIEW_META[activeView];
 
+  const signOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    // Full reload, so no store data is carried across a sign-in change.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+  };
+
   const handleNav = (id: AdminView) => {
     onNavigate(id);
     setMobileOpen(false);
@@ -160,6 +168,14 @@ export function AdminShell({
             );
           })}
         </nav>
+
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="mt-auto flex items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-[13.5px] text-brand-cream/85 transition hover:bg-white/10 hover:text-white"
+        >
+          <LogOut size={17} /> Sign out
+        </button>
       </aside>
 
       {mobileOpen ? (
