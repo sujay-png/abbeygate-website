@@ -61,6 +61,12 @@ export function AdminStoreProvider({ children }: { children: React.ReactNode }) 
       setLoadError(null);
       try {
         const res = await fetch("/api/dashboard", { cache: "no-store" });
+        if (res.status === 401) {
+          // Full reload, so no store data is carried across a sign-in change.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign("/login");
+          return;
+        }
         const data = (await res.json()) as Partial<AdminState> & {
           configured?: boolean;
           wpPostsWriteEnabled?: boolean;
