@@ -72,7 +72,7 @@ function ColumnGuide({ mode, template }: { mode: ImportMode; template: string })
   const columns = columnGuide(mode);
   return (
     <details className="rounded-sm border border-brand-line">
-      <summary id="column-guide" className="min-h-11 cursor-pointer px-4 py-2.5 font-bold text-brand-primary-dark">
+      <summary className="min-h-11 cursor-pointer px-4 py-2.5 font-bold text-brand-primary-dark">
         Which columns does the sheet need?
       </summary>
       <div className="border-t border-brand-line px-4 pt-3">
@@ -84,7 +84,7 @@ function ColumnGuide({ mode, template }: { mode: ImportMode; template: string })
         Put the headings in the first row, spelled as below. Any order is fine, and other columns are ignored.
         {mode === "details" ? " Include only the columns you want to update." : ""}
       </p>
-      <div tabIndex={0} role="region" aria-labelledby="column-guide" className="max-h-64 overflow-y-auto px-4 py-2">
+      <div className="px-4 py-2">
         <dl className="divide-y divide-brand-line text-[15px]">
           {columns.map((c) => (
             <div key={c.heading} className="grid gap-x-5 gap-y-0.5 py-2.5 sm:grid-cols-2">
