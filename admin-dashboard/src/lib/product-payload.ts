@@ -10,14 +10,24 @@ export type ProductInput = {
   status?: "publish" | "draft";
   categoryIds?: number[];
   attributes?: Array<{ id: number; name: string; options: string[] }>;
-  /** A media library ID, or null to remove the main photo. */
-  photoId?: number | null;
+  /** Media library IDs in display order. The first is the main photo. */
+  photoIds?: number[];
+  seoTitle?: string;
+  seoDescription?: string;
 };
 
 type Current = {
-  images?: Array<{ id: number }>;
+  meta_data?: Array<{ id: number; key: string; value: unknown }>;
   attributes?: Array<{ id: number; name: string; options?: string[]; visible?: boolean; variation?: boolean }>;
 };
+
+/** The storefront reads these for the page title and description on Google. Blank means it uses its own. */
+export const SEO_META = { seoTitle: "abbeygate_seo_title", seoDescription: "abbeygate_seo_description" } as const;
+
+export function readSeo(product: Current) {
+  const read = (key: string) => String(product.meta_data?.find((m) => m.key === key)?.value ?? "");
+  return { seoTitle: read(SEO_META.seoTitle), seoDescription: read(SEO_META.seoDescription) };
+}
 
 const paragraphs = (text: string) =>
   text
@@ -70,9 +80,17 @@ export function productPayload(input: ProductInput, current: Current = {}): Reco
         .map((a) => ({ visible: true, variation: false, ...before.find((b) => b.id === a.id), ...a })),
     ];
   }
-  if (input.photoId !== undefined) {
-    const others = (current.images || []).slice(1).map((i) => ({ id: i.id }));
-    out.images = input.photoId === null ? others : [{ id: input.photoId }, ...others];
+  if (input.photoIds) {
+    if (!input.photoIds.every((id) => Number.isInteger(id) && id > 0)) throw new UserError("Choose the photos again.");
+    out.images = input.photoIds.map((id) => ({ id }));
   }
+  const meta = (["seoTitle", "seoDescription"] as const)
+    .filter((field) => input[field] !== undefined)
+    .map((field) => {
+      // Reusing the ID replaces the saved value instead of adding a second one.
+      const saved = current.meta_data?.find((m) => m.key === SEO_META[field]);
+      return { ...(saved && { id: saved.id }), key: SEO_META[field], value: input[field]!.trim() };
+    });
+  if (meta.length > 0) out.meta_data = meta;
   return out;
 }

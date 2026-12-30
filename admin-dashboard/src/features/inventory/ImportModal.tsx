@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { Button, Dialog, ErrorText } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
@@ -71,11 +71,11 @@ const short = (value: string, field: FieldKey) => {
 function ColumnGuide({ mode, template }: { mode: ImportMode; template: string }) {
   const columns = columnGuide(mode);
   return (
-    <section aria-labelledby="column-guide" className="rounded-sm border border-brand-line">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-line bg-brand-page px-4 py-3">
-        <h3 id="column-guide" className="text-[15px] font-bold text-brand-primary-dark">
-          Column headings for this upload
-        </h3>
+    <details className="rounded-sm border border-brand-line">
+      <summary id="column-guide" className="min-h-11 cursor-pointer px-4 py-2.5 font-bold text-brand-primary-dark">
+        Which columns does the sheet need?
+      </summary>
+      <div className="border-t border-brand-line px-4 pt-3">
         <Button onClick={() => download(template, templateCsv(mode))}>
           <Download size={16} aria-hidden /> Download template
         </Button>
@@ -100,15 +100,14 @@ function ColumnGuide({ mode, template }: { mode: ImportMode; template: string })
           ))}
         </dl>
       </div>
-    </section>
+    </details>
   );
 }
 
 export function ImportModal({ onClose }: { onClose: () => void }) {
   const { refresh } = useAdminStore();
   const [mode, setMode] = useState<ImportMode>("stock");
-  const [fileName, setFileName] = useState("");
-  const [csv, setCsv] = useState("");
+  const [parsed, setParsed] = useState<ParsedImport | null>(null);
   const [excluded, setExcluded] = useState<FieldKey[]>([]);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [newPlan, setNewPlan] = useState<NewPlan | null>(null);
@@ -117,15 +116,6 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const { parsed, parseError } = useMemo<{ parsed: ParsedImport | null; parseError: string }>(() => {
-    if (!csv) return { parsed: null, parseError: "" };
-    try {
-      return { parsed: parseImport(csv, mode), parseError: "" };
-    } catch (err) {
-      return { parsed: null, parseError: err instanceof Error ? err.message : "Could not read this file." };
-    }
-  }, [csv, mode]);
-
   const fields = (parsed?.fields || []).filter((f) => !excluded.includes(f));
   const skipped = [...(parsed?.skipped || []), ...(plan?.skipped || []), ...(newPlan?.skipped || [])].sort((a, b) => a.row - b.row);
 
@@ -133,25 +123,38 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   const checked = isNew ? newPlan : plan;
   const count = isNew ? (newPlan?.add.length ?? 0) : (plan?.changes.length ?? 0);
 
-  const chooseFile = async (file: File | undefined) => {
-    if (!file) return;
-    setError("");
-    setFileName(file.name);
-    setCsv(decodeCsv(await file.arrayBuffer()));
-  };
-
-  const preview = async () => {
-    if (!parsed) return;
+  /** Nothing is saved here. It only works out what would change. */
+  const check = async (sheet: ParsedImport, without: FieldKey[]) => {
+    const fields = sheet.fields.filter((f) => !without.includes(f));
+    setExcluded(without);
     setBusy(true);
     setError("");
     try {
-      if (isNew) setNewPlan(await callImport<NewPlan>({ action: "preview-new", rows: parsed.rows, fields }));
-      else setPlan(await callImport<Plan>({ action: "preview", rows: parsed.rows, fields }));
+      if (isNew) setNewPlan(await callImport<NewPlan>({ action: "preview-new", rows: sheet.rows, fields }));
+      else setPlan(await callImport<Plan>({ action: "preview", rows: sheet.rows, fields }));
+      setParsed(sheet);
     } catch (err) {
+      // Never leave an older check on screen, because it would not match the chosen columns.
+      setPlan(null);
+      setNewPlan(null);
+      setParsed(null);
       setError(messageOf(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  const chooseFile = async (file: File | undefined) => {
+    if (!file) return;
+    setError("");
+    let sheet: ParsedImport;
+    try {
+      sheet = parseImport(decodeCsv(await file.arrayBuffer()), mode);
+    } catch (err) {
+      return setError(err instanceof Error ? err.message : "Could not read this file.");
+    }
+    if (sheet.rows.length === 0) return setError("No products were found in this file.");
+    await check(sheet, []);
   };
 
   const apply = async () => {
@@ -212,6 +215,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   const back = () => {
     setPlan(null);
     setNewPlan(null);
+    setParsed(null);
     setError("");
   };
 
@@ -237,15 +241,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                 ? `${isNew ? "Adding" : "Updating"} ${progress} of ${count}…`
                 : `${isNew ? "Add" : "Update"} ${plural(count)}`}
             </Button>
-          ) : (
-            <Button
-              variant="primary"
-              disabled={busy || !parsed || parsed.rows.length === 0 || fields.length === 0}
-              onClick={() => void preview()}
-            >
-              {busy ? "Checking…" : isNew ? "Check new products" : "Check changes"}
-            </Button>
-          )}
+          ) : null}
         </>
       }
     >
@@ -277,6 +273,32 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
               ? `${plan.changes.length} to update, ${plan.unchanged} already correct, ${skipped.length} skipped`
               : `${count} to add as drafts, ${skipped.length} skipped`}
           </p>
+          {parsed && parsed.fields.length > 1 ? (
+            <details className="text-[15px]">
+              <summary className="cursor-pointer font-bold text-brand-primary-dark">
+                Choose what to {isNew ? "use" : "update"} ({fields.length} of {parsed.fields.length})
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                {parsed.fields.map((f) => (
+                  <label key={f} className="inline-flex min-h-8 items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={!excluded.includes(f)}
+                      disabled={
+                        busy ||
+                        (isNew && (f === "name" || f === "price")) ||
+                        (fields.length === 1 && !excluded.includes(f))
+                      }
+                      onChange={() =>
+                        void check(parsed, excluded.includes(f) ? excluded.filter((x) => x !== f) : [...excluded, f])
+                      }
+                    />
+                    {FIELDS[f].label}
+                  </label>
+                ))}
+              </div>
+            </details>
+          ) : null}
           {newPlan && newPlan.add.length > 0 ? (
             <ul className="max-h-[38vh] divide-y divide-brand-line overflow-y-auto rounded-sm border border-brand-line text-[15px]">
               {newPlan.add.map((p) => (
@@ -380,9 +402,6 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
         </>
       ) : (
         <>
-          <p className="text-brand-grey">
-            Save the sheet as “CSV UTF-8” first. You will see every change before anything is saved.
-          </p>
           <fieldset className="grid gap-3 sm:grid-cols-3">
             <legend className="mb-1 text-[15px] font-bold text-brand-primary-dark">What do you want to do?</legend>
             {MODES.map((m) => (
@@ -397,9 +416,9 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                   name="import-mode"
                   className="mr-2"
                   checked={mode === m.id}
+                  disabled={busy}
                   onChange={() => {
                     setMode(m.id);
-                    setExcluded([]);
                     setError("");
                   }}
                 />
@@ -408,14 +427,21 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
               </label>
             ))}
           </fieldset>
-          <ColumnGuide key={mode} mode={mode} template={MODES.find((m) => m.id === mode)!.template} />
-          <label className="block cursor-pointer">
-            <div className="grid h-20 place-items-center rounded-sm border-2 border-dashed border-brand-field bg-brand-cream text-[15px] font-bold text-brand-primary">
-              {fileName || "Choose your CSV file"}
-            </div>
+          <label
+            className={`relative grid min-h-24 place-items-center content-center gap-1 rounded-sm border-2 border-dashed border-brand-field bg-brand-cream px-4 text-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-accent ${
+              busy ? "" : "cursor-pointer hover:border-brand-primary"
+            }`}
+          >
+            <strong role="status" className="text-brand-primary">
+              {busy ? "Checking your file…" : "Choose your CSV file"}
+            </strong>
+            <span className="text-[15px] text-brand-grey">
+              {busy ? "This can take a few seconds." : "You will see every change before anything is saved."}
+            </span>
             <input
               type="file"
               accept=".csv,text/csv"
+              disabled={busy}
               className="sr-only"
               onChange={(e) => {
                 void chooseFile(e.target.files?.[0]);
@@ -423,39 +449,11 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
               }}
             />
           </label>
-          {parsed ? (
-            <div className="text-[15px]">
-              <div className="mb-1 font-bold text-brand-primary-dark">
-                {parsed.rows.length} rows found. {isNew ? "Use" : "Update"} these columns:
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {parsed.fields.map((f) => (
-                  <label key={f} className="inline-flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      checked={!excluded.includes(f)}
-                      disabled={isNew && (f === "name" || f === "price")}
-                      onChange={() =>
-                        setExcluded((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]))
-                      }
-                    />
-                    {FIELDS[f].label}
-                  </label>
-                ))}
-              </div>
-              {parsed.ignoredColumns.length > 0 ? (
-                <details className="mt-2 text-brand-grey">
-                  <summary className="cursor-pointer">
-                    {parsed.ignoredColumns.length} other columns will not be used
-                  </summary>
-                  {parsed.ignoredColumns.join(", ")}
-                </details>
-              ) : null}
-            </div>
-          ) : null}
+          <p className="text-[15px] text-brand-grey">In Excel: File, Save As, then “CSV UTF-8”.</p>
+          <ColumnGuide key={mode} mode={mode} template={MODES.find((m) => m.id === mode)!.template} />
         </>
       )}
-      <ErrorText>{parseError || error}</ErrorText>
+      <ErrorText>{error}</ErrorText>
     </Dialog>
   );
 }

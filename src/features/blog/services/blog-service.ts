@@ -49,6 +49,8 @@ export function transformWordPressPost(raw: WordPressPost): BlogPost {
     formattedDate: formatDate(raw.date),
     author: raw._embedded?.author?.[0]?.name,
     featuredImage,
+    seoTitle: String(raw.meta?.abbeygate_seo_title ?? '').trim(),
+    seoDescription: String(raw.meta?.abbeygate_seo_description ?? '').trim(),
   };
 }
 

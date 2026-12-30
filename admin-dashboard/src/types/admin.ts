@@ -15,7 +15,10 @@ export interface Product {
   description: string;
   /** True when the short description has formatting that a plain text box would lose. */
   descriptionLocked: boolean;
+  /** The main photo, or "". */
   image: string;
+  /** Every photo in the order the website shows them. */
+  photos: Array<{ id: number; src: string }>;
 }
 
 export interface Category {
@@ -76,6 +79,46 @@ export interface WpPost {
   status: "publish" | "draft";
   date: string;
   image: string;
+  /** Null when the website cannot store it yet. */
+  seo: { title: string; description: string } | null;
+}
+
+export interface Enquiry {
+  id: number;
+  type: "Quote request" | "Contact form";
+  name: string;
+  company: string;
+  email: string;
+  date: string;
+  done: boolean;
+  message: string;
+  details: Array<{ label: string; value: string }>;
+  replies: Array<{ message: string; date: string }>;
+}
+
+export interface Ticket {
+  id: number;
+  number: string;
+  subject: string;
+  customer: string;
+  email: string;
+  category: string;
+  orderId: string;
+  date: string;
+  state: "to-reply" | "waiting" | "resolved";
+}
+
+export interface TicketMessage {
+  id: string;
+  fromStaff: boolean;
+  author: string;
+  message: string;
+  date: string;
+}
+
+export interface Inbox {
+  enquiries: Enquiry[];
+  tickets: Ticket[];
 }
 
 export interface AdminState {
@@ -86,8 +129,10 @@ export interface AdminState {
   orderStatuses: OrderStatusOption[];
   coupons: Coupon[];
   posts: WpPost[];
+  /** Null until the staff inbox is switched on in WordPress. */
+  inbox: Inbox | null;
   /** False when photo upload and post editing are not available on this server. */
   canEditMedia: boolean;
 }
 
-export type AdminView = "overview" | "inventory" | "orders" | "coupons" | "catalog" | "posts";
+export type AdminView = "overview" | "inventory" | "orders" | "enquiries" | "tickets" | "coupons" | "catalog" | "posts";

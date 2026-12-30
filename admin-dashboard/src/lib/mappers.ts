@@ -1,4 +1,5 @@
 import { DEFAULT_LOW_STOCK } from "@/lib/format";
+import { SEO_META } from "@/lib/product-payload";
 import { decodeHtml } from "@/lib/wp-rest";
 import type { Order, Product, WpPost } from "@/types/admin";
 
@@ -16,6 +17,7 @@ export type WcProduct = {
   images?: Array<{ id: number; src: string }>;
   categories?: Array<{ id: number }>;
   attributes?: Array<{ id: number; name: string; options?: string[] }>;
+  meta_data?: Array<{ id: number; key: string; value: unknown }>;
 };
 
 export const PRODUCT_FIELDS =
@@ -50,6 +52,7 @@ export function mapProduct(p: WcProduct): Product {
     description: toText(short),
     descriptionLocked: !isSimpleText(short),
     image: p.images?.[0]?.src || "",
+    photos: (p.images || []).filter((i) => i.id > 0).map((i) => ({ id: i.id, src: i.src })),
   };
 }
 
@@ -112,6 +115,7 @@ export type RawWpPost = {
   title?: { raw?: string; rendered?: string };
   excerpt?: { raw?: string; rendered?: string };
   content?: { raw?: string; rendered?: string };
+  meta?: Record<string, unknown>;
   _embedded?: { "wp:featuredmedia"?: Array<{ source_url?: string }> };
 };
 
@@ -128,5 +132,12 @@ export function mapPost(p: RawWpPost): WpPost {
     status: p.status === "publish" ? "publish" : "draft",
     date: formatDateShort(p.date),
     image: p._embedded?.["wp:featuredmedia"]?.[0]?.source_url || "",
+    seo:
+      p.meta && SEO_META.seoTitle in p.meta
+        ? {
+            title: String(p.meta[SEO_META.seoTitle] ?? ""),
+            description: String(p.meta[SEO_META.seoDescription] ?? ""),
+          }
+        : null,
   };
 }

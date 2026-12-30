@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button, Dialog, ErrorText, Field, inputClass } from "@/components/ui";
-import { PhotoField, savePhoto, type PhotoChange } from "@/components/ui/PhotoField";
+import { PhotosField, toPhotoItems, uploadPhotos, type PhotoItem } from "@/components/ui/PhotosField";
+import { SeoFields } from "@/components/ui/SeoFields";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useCollections } from "@/features/inventory/useCollections";
+import { useProductActions } from "@/features/inventory/useProductActions";
 import { api, messageOf } from "@/lib/api-client";
 import { pickableCategories } from "@/lib/categories";
 import { DEFAULT_LOW_STOCK } from "@/lib/format";
 import type { ProductInput } from "@/lib/product-payload";
 import type { Product } from "@/types/admin";
+
+type Seo = { seoTitle: string; seoDescription: string };
+const NO_SEO: Seo = { seoTitle: "", seoDescription: "" };
 
 const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x) => b.includes(x));
 
@@ -25,6 +30,7 @@ export function ProductDrawer({
 }) {
   const { state, setState, putProduct, notify, confirmAction } = useAdminStore();
   const { idOf } = useCollections();
+  const { duplicate } = useProductActions();
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
   const [price, setPrice] = useState(product ? product.price.toFixed(2) : "");
@@ -33,9 +39,31 @@ export function ProductDrawer({
   const [description, setDescription] = useState(product?.description ?? "");
   const [categoryIds, setCategoryIds] = useState<number[]>(product?.categoryIds ?? []);
   const [attributes, setAttributes] = useState<Record<string, string[]>>(product?.attributes ?? {});
-  const [photo, setPhoto] = useState<PhotoChange>(null);
+  const [photos, setPhotos] = useState<PhotoItem[]>(() => toPhotoItems(product?.photos ?? []));
+  /** What is saved now. Null until it has loaded, so that saving never blanks it. */
+  const [savedSeo, setSavedSeo] = useState<Seo | null>(product ? null : NO_SEO);
+  const [seo, setSeo] = useState<Seo>(NO_SEO);
+  const [seoFailed, setSeoFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const productId = product?.id;
+  useEffect(() => {
+    if (!productId) return;
+    let open = true;
+    api<Seo>(`/api/products/${productId}`)
+      .then((loaded) => {
+        if (!open) return;
+        setSavedSeo(loaded);
+        setSeo(loaded);
+      })
+      .catch(() => {
+        if (open) setSeoFailed(true);
+      });
+    return () => {
+      open = false;
+    };
+  }, [productId]);
 
   const isLive = product?.status === "publish";
   const outletId = idOf("outlet");
@@ -77,8 +105,16 @@ export function ProductDrawer({
     setBusy(true);
     try {
       const body = changes(status);
-      const photoId = await savePhoto(photo, name);
-      if (photoId !== undefined) body.photoId = photoId;
+      if (savedSeo && seo.seoTitle.trim() !== savedSeo.seoTitle) body.seoTitle = seo.seoTitle.trim();
+      if (savedSeo && seo.seoDescription.trim() !== savedSeo.seoDescription) {
+        body.seoDescription = seo.seoDescription.trim();
+      }
+      const before = product?.photos ?? [];
+      if (photos.length !== before.length || photos.some((p, i) => p.id !== before[i].id)) {
+        body.photoIds = await uploadPhotos(photos, name, (key, id) =>
+          setPhotos((prev) => prev.map((p) => (p.key === key ? { ...p, id } : p))),
+        );
+      }
       if (Object.keys(body).length > 0) {
         putProduct(
           product
@@ -103,19 +139,6 @@ export function ProductDrawer({
         putProduct(await api<Product>(`/api/products/${p.id}`, "PUT", { status: "draft" }));
         notify("Product hidden. It is in Drafts.");
         onClose();
-      },
-    });
-
-  const duplicate = (p: Product) =>
-    confirmAction({
-      title: "Make a copy?",
-      message: `This makes a draft copy of “${p.name}” with the same photos, options and quantity prices. Remember to change its name and SKU.`,
-      confirmLabel: "Make a copy",
-      onConfirm: async () => {
-        const copy = await api<Product>(`/api/products/${p.id}/duplicate`, "POST");
-        putProduct(copy);
-        notify("Copy added to Drafts.");
-        onOpen(copy);
       },
     });
 
@@ -172,10 +195,10 @@ export function ProductDrawer({
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="RRP (£, ex VAT)" hint={product ? "Quantity prices are updated by importing your price list." : undefined}>
+        <Field label="RRP (£, inc VAT)" hint={product ? "Quantity prices are updated by importing your price list." : undefined}>
           <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={inputClass} />
         </Field>
-        <Field label="SKU" hint="Must match your spreadsheet.">
+        <Field label="SKU">
           <input value={sku} onChange={(e) => setSku(e.target.value)} className={inputClass} />
         </Field>
         <Field label="Stock" hint={product && product.stockQty !== null ? undefined : "Leave blank to sell without a stock limit."}>
@@ -221,7 +244,7 @@ export function ProductDrawer({
       </div>
 
       {state.canEditMedia ? (
-        <PhotoField current={product?.image ?? ""} change={photo} onChange={setPhoto} onError={setError} />
+        <PhotosField items={photos} onChange={setPhotos} onError={setError} />
       ) : null}
 
       <Field
@@ -279,10 +302,17 @@ export function ProductDrawer({
         );
       })}
 
+      <SeoFields
+        title={seo.seoTitle}
+        description={seo.seoDescription}
+        state={seoFailed ? "failed" : savedSeo ? "ready" : "loading"}
+        onChange={(title, description) => setSeo({ seoTitle: title, seoDescription: description })}
+      />
+
       {product ? (
         <div className="flex flex-wrap gap-3 border-t border-brand-line pt-5">
-          <Button disabled={busy} onClick={() => duplicate(product)}>
-            Make a copy
+          <Button disabled={busy} onClick={() => duplicate(product, onOpen)}>
+            Duplicate
           </Button>
           {isLive ? (
             <Button disabled={busy} onClick={() => hide(product)}>

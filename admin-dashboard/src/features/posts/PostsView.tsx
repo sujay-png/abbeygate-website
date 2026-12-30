@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Badge, Button, Card, Dialog, Empty, ErrorText, Field, inputClass } from "@/components/ui";
 import { PhotoField, savePhoto, type PhotoChange } from "@/components/ui/PhotoField";
+import { SeoFields } from "@/components/ui/SeoFields";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { RichText } from "@/features/posts/RichText";
 import { api, messageOf } from "@/lib/api-client";
@@ -10,15 +11,17 @@ import type { PostInput } from "@/lib/post-payload";
 import type { WpPost } from "@/types/admin";
 
 export function PostDialog({ post, onClose }: { post: WpPost | null; onClose: () => void }) {
-  const { setState, notify, confirmAction } = useAdminStore();
+  const { state, setState, notify, confirmAction } = useAdminStore();
   const [title, setTitle] = useState(post?.title ?? "");
   const [excerpt, setExcerpt] = useState(post?.excerpt ?? "");
   /** null until the body is edited, so an untouched article is never rewritten. */
   const [content, setContent] = useState<string | null>(null);
   const [photo, setPhoto] = useState<PhotoChange>(null);
+  const [seo, setSeo] = useState(post?.seo ?? { title: "", description: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isLive = post?.status === "publish";
+  const canSetSeo = post ? post.seo !== null : state.posts.some((p) => p.seo !== null);
 
   const save = async (status: "publish" | "draft") => {
     if (!title.trim()) return setError("Enter a title.");
@@ -30,6 +33,8 @@ export function PostDialog({ post, onClose }: { post: WpPost | null; onClose: ()
       if (excerpt.trim() !== (post?.excerpt ?? "")) body.excerpt = excerpt.trim();
       if (content !== null) body.content = content;
       if (status !== post?.status) body.status = status;
+      if (seo.title.trim() !== (post?.seo?.title ?? "")) body.seoTitle = seo.title.trim();
+      if (seo.description.trim() !== (post?.seo?.description ?? "")) body.seoDescription = seo.description.trim();
       const photoId = await savePhoto(photo, title);
       if (photoId !== undefined) body.photoId = photoId;
       if (Object.keys(body).length > 0) {
@@ -93,7 +98,7 @@ export function PostDialog({ post, onClose }: { post: WpPost | null; onClose: ()
         <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
       </Field>
       <PhotoField current={post?.image ?? ""} change={photo} onChange={setPhoto} onError={setError} />
-      <Field label="Summary" hint="Shown on the blog page and in Google.">
+      <Field label="Summary" hint="Shown on the blog page.">
         <textarea
           rows={2}
           value={excerpt}
@@ -116,6 +121,13 @@ export function PostDialog({ post, onClose }: { post: WpPost | null; onClose: ()
           </p>
         ) : null}
       </div>
+      {canSetSeo ? (
+        <SeoFields
+          title={seo.title}
+          description={seo.description}
+          onChange={(title, description) => setSeo({ title, description })}
+        />
+      ) : null}
       <ErrorText>{error}</ErrorText>
     </Dialog>
   );

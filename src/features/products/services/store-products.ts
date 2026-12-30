@@ -346,6 +346,13 @@ export const getRestProductMeta = cache(async (
   }
 });
 
+/** The page title and description set in the admin panel or by its spreadsheet upload. Blank when not set. */
+export async function getProductSeo(productId: number): Promise<{ title: string; description: string }> {
+  const product = await getRestProductMeta(productId);
+  const read = (key: string) => String(product?.meta_data?.find((m) => m.key === key)?.value ?? '').trim();
+  return { title: read('abbeygate_seo_title'), description: read('abbeygate_seo_description') };
+}
+
 export const getProductCustomTabs = cache(async (
   productId: number,
 ): Promise<CustomTab[]> => {
