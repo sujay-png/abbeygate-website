@@ -34,7 +34,7 @@ Opens at **http://localhost:3001**. Copy `.env.example` to `.env.local` first. *
 4. Sign in, then test one draft product before real use.
 
 ## Rules worth knowing
-- **Spreadsheet upload** (`src/lib/import/`) matches on SKU, never creates products, previews every change and downloads an undo file.
+- **Spreadsheet upload** (`src/lib/import/`) matches on SKU and previews every change. Stock and details uploads only update, and download an undo file. "Add new products" only creates, always as drafts, and skips any SKU or name already on the website.
 - **Outlet and Best Sellers** are WooCommerce categories (`src/lib/collections.ts`). The storefront takes 50% off anything in Outlet, so do not lower its price as well.
 - **Coupons** only offer what the storefront checkout enforces: amount, minimum spend, total uses and last day.
 - **Tracking** is saved through the WooCommerce Shipment Tracking plugin.

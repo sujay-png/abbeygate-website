@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/api-error";
+import { pickableCategories } from "@/lib/categories";
+import { newProductPayload, planNewProducts, type StoreLists } from "@/lib/import/new-products";
+import { fetchAttributes, fetchCategories } from "@/lib/store-lists";
 import { wcFetch } from "@/lib/woocommerce";
+import { decodeHtml } from "@/lib/wp-rest";
 import {
   FIELD_KEYS,
   buildUpdate,
@@ -21,35 +25,87 @@ const PRODUCT_FIELDS =
 
 type ImportRequest =
   | { action: "preview"; rows: ImportRow[]; fields: FieldKey[] }
-  | { action: "apply"; items: Array<{ id: number; row: ImportRow }>; fields: FieldKey[] };
+  | { action: "apply"; items: Array<{ id: number; row: ImportRow }>; fields: FieldKey[] }
+  | { action: "preview-new"; rows: ImportRow[]; fields: FieldKey[] }
+  | { action: "create"; rows: ImportRow[]; fields: FieldKey[] };
 
-type BatchResult = { update?: Array<{ id: number; error?: { message?: string } }> };
+type BatchItem = { id: number; error?: { code?: string; message?: string } };
+type BatchResult = { update?: BatchItem[]; create?: BatchItem[] };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Retrying is safe: every import write sets an absolute value, so repeating it changes nothing. */
+const isBusy = (err: unknown) => err instanceof Error && /^WooCommerce (429|502|503|504|508)/.test(err.message);
+
+/** Only for reads and updates. Updates set absolute values, so repeating one changes nothing. */
 async function withRetry<T>(run: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await run();
     } catch (err) {
-      const busy = err instanceof Error && /^WooCommerce (429|502|503|504|508)/.test(err.message);
-      if (!busy || attempt === 3) throw err;
+      if (!isBusy(err) || attempt === 3) throw err;
       await sleep(attempt * 3000);
     }
   }
 }
 
-async function fetchCatalogue(): Promise<LiveProduct[]> {
+async function fetchCatalogue(fields = PRODUCT_FIELDS): Promise<LiveProduct[]> {
   const all: LiveProduct[] = [];
   for (let page = 1; ; page += 1) {
     const batch = await withRetry(() =>
       wcFetch<LiveProduct[]>("/products", {
-        params: { per_page: 100, page, status: "any", orderby: "id", order: "asc", _fields: PRODUCT_FIELDS },
+        params: { per_page: 100, page, status: "any", orderby: "id", order: "asc", _fields: fields },
       }),
     );
     all.push(...batch);
     if (batch.length < 100) return all;
+  }
+}
+
+async function fetchLists(): Promise<StoreLists> {
+  const [categories, options] = await Promise.all([withRetry(fetchCategories), withRetry(fetchAttributes)]);
+  return { categories: pickableCategories(categories), options };
+}
+
+/**
+ * Adds drafts. A busy website can time out after it has saved, so every attempt first looks up
+ * which SKUs exist and sends only the ones that do not.
+ */
+async function createProducts(rows: ImportRow[], fields: FieldKey[]) {
+  const lists = await fetchLists();
+  const failed: Array<{ sku: string; error: string }> = [];
+  let created = 0;
+  let todo = rows;
+  for (let attempt = 1; ; attempt += 1) {
+    const found = await withRetry(() =>
+      wcFetch<LiveProduct[]>("/products", {
+        params: { sku: todo.map((r) => r.sku).join(","), per_page: 100, status: "any", _fields: "id,sku" },
+      }),
+    );
+    const existing = new Set(found.map((p) => normaliseSku(p.sku)));
+    const already = todo.filter((r) => existing.has(normaliseSku(r.sku)));
+    if (attempt === 1) failed.push(...already.map((r) => ({ sku: r.sku, error: "Already on the website" })));
+    else created += already.length;
+    todo = todo.filter((r) => !existing.has(normaliseSku(r.sku)));
+    if (todo.length === 0) return { created, failed };
+    try {
+      const result = await wcFetch<BatchResult>("/products/batch", {
+        method: "POST",
+        body: { create: todo.map((row) => newProductPayload(row, fields, lists)) },
+      });
+      // Results come back in the order they were sent.
+      todo.forEach((row, i) => {
+        const outcome = result.create?.[i];
+        if (outcome?.id && !outcome.error) created += 1;
+        else {
+          console.error("[admin-dashboard] New product failed", row.sku, outcome?.error);
+          failed.push({ sku: row.sku, error: "The website did not add this product. Upload the file again to retry it" });
+        }
+      });
+      return { created, failed };
+    } catch (err) {
+      if (!isBusy(err) || attempt === 3) throw err;
+      await sleep(attempt * 3000);
+    }
   }
 }
 
@@ -63,6 +119,23 @@ export async function POST(req: Request) {
 
     if (body.action === "preview") {
       return NextResponse.json(planImport(body.rows, await fetchCatalogue(), fields));
+    }
+
+    if (body.action === "preview-new") {
+      const [live, lists] = await Promise.all([fetchCatalogue("id,name,sku"), fetchLists()]);
+      return NextResponse.json(
+        planNewProducts(body.rows, live.map((p) => ({ sku: p.sku, name: decodeHtml(p.name) })), lists),
+      );
+    }
+
+    if (body.action === "create") {
+      const valid =
+        Array.isArray(body.rows) &&
+        body.rows.length > 0 &&
+        body.rows.length <= MAX_APPLY &&
+        body.rows.every((r) => r.sku?.trim() && !r.sku.includes(",") && r.values?.name && r.values.price);
+      if (!valid) return NextResponse.json({ error: "Invalid import request." }, { status: 400 });
+      return NextResponse.json(await createProducts(body.rows, fields));
     }
 
     if (body.action !== "apply" || !Array.isArray(body.items) || body.items.length > MAX_APPLY) {

@@ -194,7 +194,7 @@ export function Dialog({
             <X size={20} />
           </button>
         </header>
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="relative flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">{children}</div>
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-brand-line bg-brand-page px-6 py-4">
           {footer}
         </footer>
