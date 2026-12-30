@@ -14,7 +14,7 @@ type LoginResponse = {
 
 export async function POST(req: Request) {
   const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
-  if (!isLoginConfigured()) return fail("Sign-in is not set up on this server.", 503);
+  if (!isLoginConfigured()) return fail("Sign-in is not available right now. Please contact support.", 503);
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const previous = failures.get(ip);
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       return fail("Incorrect username or password.", 401);
     }
   } catch {
-    return fail("Could not reach WordPress. Try again shortly.", 502);
+    return fail("Could not reach the website. Try again shortly.", 502);
   }
 
   if (!Object.values(data.user!.roles || {}).some((role) => STAFF_ROLES.includes(role))) {

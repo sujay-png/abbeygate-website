@@ -1,11 +1,12 @@
-import { getStoreUrl } from "./woocommerce";
+import { StoreError } from "./api-error";
+import { errorCode, getStoreUrl } from "./woocommerce";
 
 export function hasWpAppAuth(): boolean {
   return Boolean(process.env.WP_USERNAME && process.env.WP_APP_PASSWORD);
 }
 
 function getWpAuthHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {};
   if (hasWpAppAuth()) {
     const user = process.env.WP_USERNAME || "";
     const pass = process.env.WP_APP_PASSWORD || "";
@@ -33,6 +34,8 @@ export async function wpFetch<T>(
     method?: "GET" | "POST" | "PUT" | "DELETE";
     params?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
+    /** An image to upload to the media library, instead of a JSON body. */
+    file?: { bytes: ArrayBuffer; type: string; name: string };
   } = {},
 ): Promise<T> {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -45,21 +48,27 @@ export async function wpFetch<T>(
 
   const method = options.method ?? "GET";
   if (method !== "GET" && !hasWpAppAuth()) {
-    throw new Error(
-      "Add WP_USERNAME and WP_APP_PASSWORD to admin-dashboard/.env.local to create, edit, or delete WordPress posts.",
-    );
+    throw new StoreError("WP_USERNAME or WP_APP_PASSWORD is not set");
   }
 
   const res = await fetch(url.toString(), {
     method,
-    headers: getWpAuthHeaders(),
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    headers: {
+      ...getWpAuthHeaders(),
+      ...(options.file
+        ? {
+            "Content-Type": options.file.type,
+            "Content-Disposition": `attachment; filename="${options.file.name}"`,
+          }
+        : { "Content-Type": "application/json" }),
+    },
+    body: options.file?.bytes ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
     cache: "no-store",
   });
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`WordPress ${res.status}: ${errText.slice(0, 240)}`);
+    throw new StoreError(`WordPress ${res.status}: ${errText.slice(0, 240)}`, res.status, errorCode(errText));
   }
 
   return (await res.json()) as T;

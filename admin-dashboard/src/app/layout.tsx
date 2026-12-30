@@ -12,9 +12,8 @@ const josefinSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Abbeygate England — Client Admin Hub",
-  description:
-    "Simplified Next.js admin hub for products, inventory, orders, coupons, enquiries, and tickets.",
+  title: "Abbeygate Business Admin",
+  description: "Manage products, stock, orders, coupons and blog posts.",
 };
 
 export default function RootLayout({

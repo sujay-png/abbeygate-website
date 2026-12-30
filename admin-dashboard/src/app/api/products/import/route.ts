@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorResponse } from "@/lib/api-error";
 import { wcFetch } from "@/lib/woocommerce";
 import {
   FIELD_KEYS,
@@ -108,14 +109,14 @@ export async function POST(req: Request) {
       for (const [id, sku] of skuById) {
         const outcome = byResult.get(id);
         if (outcome && !outcome.error) updated += 1;
-        else failed.push({ sku, error: outcome?.error?.message || "WooCommerce did not confirm the update" });
+        else {
+          console.error("[admin-dashboard] Import row failed", sku, outcome?.error);
+          failed.push({ sku, error: "The website did not save this product. Import the file again to retry it" });
+        }
       }
     }
     return NextResponse.json({ updated, failed });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Import failed." },
-      { status: 500 },
-    );
+    return errorResponse(err, "The website could not process the import.");
   }
 }

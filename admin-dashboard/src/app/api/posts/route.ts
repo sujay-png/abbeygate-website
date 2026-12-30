@@ -1,45 +1,21 @@
 import { NextResponse } from "next/server";
-import { hasWpAppAuth, wpFetch } from "@/lib/wp-rest";
+import { UserError, errorResponse } from "@/lib/api-error";
+import { mapPost, type RawWpPost } from "@/lib/mappers";
+import { POST_PARAMS, postPayload, type PostInput } from "@/lib/post-payload";
+import { wpFetch } from "@/lib/wp-rest";
 
 export async function POST(req: Request) {
   try {
-    if (!hasWpAppAuth()) {
-      return NextResponse.json(
-        {
-          error:
-            "Add WP_USERNAME and WP_APP_PASSWORD to admin-dashboard/.env.local to create posts in WordPress.",
-        },
-        { status: 400 },
-      );
-    }
-
-    const body = (await req.json()) as {
-      title: string;
-      slug?: string;
-      excerpt?: string;
-      content?: string;
-      status?: string;
-      categoryIds?: number[];
-      tagIds?: number[];
-    };
-
-    const created = await wpFetch<{ id: number }>("/posts", {
+    const input = (await req.json()) as PostInput;
+    if (!input.title?.trim()) throw new UserError("Enter a title.");
+    const { id } = await wpFetch<{ id: number }>("/posts", {
       method: "POST",
-      body: {
-        title: body.title.trim(),
-        slug: body.slug?.trim() || undefined,
-        excerpt: body.excerpt || "",
-        content: body.content || "",
-        status: body.status === "publish" ? "publish" : "draft",
-        categories: body.categoryIds?.length ? body.categoryIds : undefined,
-        tags: body.tagIds?.length ? body.tagIds : undefined,
-      },
+      body: { status: "draft", ...postPayload(input) },
     });
-    return NextResponse.json(created, { status: 201 });
+    return NextResponse.json(mapPost(await wpFetch<RawWpPost>(`/posts/${id}`, { params: POST_PARAMS })), {
+      status: 201,
+    });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to create post" },
-      { status: 500 },
-    );
+    return errorResponse(err, "The post could not be added.");
   }
 }

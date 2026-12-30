@@ -1,29 +1,33 @@
-# Abbeygate England — Client Admin Hub (Next.js)
+# Abbeygate Business Admin
 
-Standalone **Next.js 16 + React 19 + TypeScript + Tailwind CSS v4** admin hub following the Abbeygate frontend theme and `src/features/` architecture.
+A simple panel for the client's day-to-day store work, on Next.js 16, React 19, TypeScript and Tailwind v4. Changes go straight to the connected WooCommerce store.
 
-## How to run
+## Run it
 ```powershell
 cd admin-dashboard
 npm run dev
 ```
-Runs at **http://localhost:3001** (separate from the main storefront on port `3000`).
+Opens at **http://localhost:3001**. Copy `.env.example` to `.env.local` first. **With live keys, every save changes the live store.**
 
-## Architecture (mirrors the main Next.js frontend)
-- `src/app/` — App Router entry (`layout.tsx`, `page.tsx`, `globals.css` with Abbeygate theme)
-- `src/components/layout/AdminShell.tsx` — Plum sidebar (6 tabs), responsive drawer, topbar, toast
-- `src/components/ui/Primitives.tsx` — Shared `Badge` & `Card`
-- `src/features/overview/OverviewView.tsx` — Low-stock alerts, recent orders, quick actions
-- `src/features/inventory/InventoryView.tsx` — Unified Products, inline `− / +` stock counter, CSV export, All-in-One Add/Edit Product form (with inline `+ New` Category/Brand/Attribute), and Organise tab (Categories, Brands, Attributes, Tags)
-- `src/features/inventory/ImportModal.tsx` + `src/lib/import/` — CSV import. Updates existing products by SKU (never creates), with preview and undo file
-- `src/proxy.ts` — Sign-in with a WordPress administrator or shop manager account. Production needs `WP_HEADLESS_SECRET` and `SESSION_SECRET`
-- `src/features/orders/OrdersView.tsx` — Orders & Tracking assignment modal (Royal Mail / DPD / DHL / Evri / Courier)
-- `src/features/coupons/CouponsView.tsx` — Coupon generator & assignment (Everyone / Category / Customer Email)
-- `src/features/enquiries/EnquiriesView.tsx` — Bespoke & quote enquiries
-- `src/features/tickets/TicketsView.tsx` — Support tickets
-- `src/context/AdminStoreContext.tsx` — live WooCommerce data when API keys are set (**edits change the live store**), seed data otherwise
-- `src/data/seed.ts` — Seed data & CSV/stock helpers
-- `src/types/admin.ts` — TypeScript domain types
+`npm test` runs the import and coupon tests.
 
-## Repo layout
-This is a separate app inside the storefront repo. The root `tsconfig.json` and `eslint.config.mjs` exclude it.
+## Screens
+| Screen | What it does |
+|---|---|
+| Dashboard | Orders in progress, stock counts, shortcuts |
+| Products | Edit, stock, photos, Outlet and Best Sellers, spreadsheet upload |
+| Orders | Status and tracking |
+| Coupons | Create, edit, end, delete |
+| Categories | Add and rename categories, add product options |
+| Blog | Write, edit and publish posts |
+
+## Rules worth knowing
+- **Spreadsheet upload** (`src/lib/import/`) matches on SKU, never creates products, previews every change and downloads an undo file.
+- **Outlet and Best Sellers** are WooCommerce categories (`src/lib/collections.ts`). The storefront takes 50% off anything in Outlet, so do not lower its price as well.
+- **Coupons** only offer what the storefront checkout enforces: amount, minimum spend, total uses and last day.
+- **Tracking** is saved through the WooCommerce Shipment Tracking plugin.
+- **Blog posts with a custom layout** have a read-only body here, because the editor would strip the layout.
+- **Errors** shown to staff are plain text. The technical detail goes to the server log (`src/lib/api-error.ts`).
+- **Sign-in** (`src/proxy.ts`) uses WordPress administrator or shop manager accounts.
+
+The root `tsconfig.json` and `eslint.config.mjs` exclude this app.
