@@ -21,6 +21,18 @@ Opens at **http://localhost:3001**. Copy `.env.example` to `.env.local` first. *
 | Categories | Add and rename categories, add product options |
 | Blog | Write, edit and publish posts |
 
+## App and order alerts
+- **Install:** "Install app" in the menu adds it to a computer or Android phone. On iPhone it shows the Add to Home Screen steps.
+- **Order alerts:** each person switches these on per device. The first time, the panel adds an "Admin panel new order alerts" webhook to WooCommerce. Signing out turns them off, and so does 30 days without opening the app.
+- Alerts only work on the hosted address (`src/lib/site.ts`), so a local copy never adds a webhook to the live store.
+- The app stores nothing offline, so stock and orders are always current.
+
+## Hosting on Vercel (admin.abbeygate-business.com)
+1. Add a **new project** from this same GitHub repo and set **Root Directory** to `admin-dashboard`.
+2. Add the settings from `.env.example`. Use a new `SESSION_SECRET`, not the storefront's.
+3. In **Settings > Domains**, add `admin.abbeygate-business.com` and create the DNS record Vercel shows.
+4. Sign in, then test one draft product before real use.
+
 ## Rules worth knowing
 - **Spreadsheet upload** (`src/lib/import/`) matches on SKU, never creates products, previews every change and downloads an undo file.
 - **Outlet and Best Sellers** are WooCommerce categories (`src/lib/collections.ts`). The storefront takes 50% off anything in Outlet, so do not lower its price as well.

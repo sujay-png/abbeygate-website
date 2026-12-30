@@ -1,5 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { KEEP_INSTALL_PROMPT } from "@/lib/install-prompt";
+import { ADMIN_URL } from "@/lib/site";
 import "./globals.css";
 
 const josefinSans = localFont({
@@ -14,7 +16,12 @@ const josefinSans = localFont({
 export const metadata: Metadata = {
   title: "Abbeygate Business Admin",
   description: "Manage products, stock, orders, coupons and blog posts.",
+  metadataBase: new URL(ADMIN_URL),
+  robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "Abbeygate" },
 };
+
+export const viewport: Viewport = { themeColor: "#4b2255" };
 
 export default function RootLayout({
   children,
@@ -24,6 +31,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${josefinSans.variable} antialiased`}>
       <body className="min-h-screen bg-brand-cream font-sans text-brand-body">
+        <script dangerouslySetInnerHTML={{ __html: KEEP_INSTALL_PROMPT }} />
         {children}
       </body>
     </html>

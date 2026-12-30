@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Plus, Upload } from "lucide-react";
-import { AdminShell } from "@/components/layout/AdminShell";
+import { AdminShell, VIEWS } from "@/components/layout/AdminShell";
 import { Button } from "@/components/ui";
 import { AdminStoreProvider, useAdminStore } from "@/context/AdminStoreContext";
 import { CouponDialog, CouponsView } from "@/features/coupons/CouponsView";
@@ -21,12 +22,38 @@ type OpenDialog =
   | { kind: "post"; item: WpPost | null }
   | { kind: "import" };
 
+const toView = (value: unknown): AdminView => VIEWS.find((v) => v.id === value)?.id ?? "overview";
+
 function AdminApp() {
-  const { state } = useAdminStore();
-  const [view, setView] = useState<AdminView>("overview");
+  const { state, status, refresh } = useAdminStore();
+  // The screen is in the address, so Back works inside the installed app and its shortcuts can open one.
+  const params = useSearchParams();
+  const view = toView(params.get("view"));
+  const setView = useCallback((next: AdminView) => {
+    const url = next === "overview" ? "/" : `/?view=${next}`;
+    if (url !== window.location.pathname + window.location.search) window.history.pushState(null, "", url);
+    window.scrollTo(0, 0);
+  }, []);
+
+  // An order alert was clicked while the app was already open.
+  useEffect(() => {
+    const worker = navigator.serviceWorker;
+    const onMessage = (event: MessageEvent<{ view?: string }>) => {
+      setView(toView(event.data?.view));
+      void refresh();
+    };
+    worker?.addEventListener("message", onMessage);
+    return () => worker?.removeEventListener("message", onMessage);
+  }, [refresh, setView]);
+
   const [productTab, setProductTab] = useState<ProductTab>("all");
-  const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const close = () => setDialog(null);
+  const [opened, setDialog] = useState<OpenDialog | null>(null);
+  const fromShortcut = params.get("open") === "import" && status === "ready";
+  const dialog: OpenDialog | null = opened ?? (fromShortcut ? { kind: "import" } : null);
+  const close = () => {
+    setDialog(null);
+    if (fromShortcut) window.history.replaceState(null, "", "/");
+  };
 
   const addButton = (label: string, open: OpenDialog) => (
     <Button variant="primary" onClick={() => setDialog(open)}>
@@ -94,7 +121,9 @@ function AdminApp() {
 export default function HomePage() {
   return (
     <AdminStoreProvider>
-      <AdminApp />
+      <Suspense>
+        <AdminApp />
+      </Suspense>
     </AdminStoreProvider>
   );
 }

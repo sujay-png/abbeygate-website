@@ -35,8 +35,8 @@ export default function LoginPage() {
   };
 
   return (
-    <main data-full-bleed className="flex min-h-dvh flex-col bg-white lg:grid lg:grid-cols-[minmax(28rem,5fr)_7fr]">
-      <div className="order-2 flex flex-1 flex-col px-6 py-8 sm:px-12 lg:order-1 lg:px-16 lg:py-12">
+    <main data-full-bleed className="flex min-h-dvh flex-col bg-white lg:grid lg:grid-cols-[7fr_minmax(28rem,5fr)]">
+      <div className="order-2 flex flex-1 flex-col px-6 py-8 sm:px-12 lg:px-16 lg:py-12">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/logo/abbeygate-business-logo.png"
@@ -81,7 +81,7 @@ export default function LoginPage() {
           </Button>
         </form>
       </div>
-      <div className="relative order-1 h-44 bg-brand-primary-dark sm:h-60 lg:order-2 lg:h-auto">
+      <div className="relative order-1 h-44 bg-brand-primary-dark sm:h-60 lg:h-auto">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/login/foil-stamping.webp"

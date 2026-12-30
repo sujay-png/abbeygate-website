@@ -5,9 +5,12 @@ import { FileText, FolderTree, LayoutDashboard, LogOut, Menu, Package, RefreshCw
 import { Button } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { ACTIVE_ORDER_SLUGS } from "@/data/order-statuses";
+import { InstallAppButton } from "@/features/app/InstallAppButton";
+import { OrderAlertsSwitch } from "@/features/app/OrderAlertsSwitch";
+import { disablePush } from "@/lib/push/browser";
 import type { AdminView } from "@/types/admin";
 
-const VIEWS: Array<{ id: AdminView; label: string; icon: typeof Package; intro: string }> = [
+export const VIEWS: Array<{ id: AdminView; label: string; icon: typeof Package; intro: string }> = [
   { id: "overview", label: "Dashboard", icon: LayoutDashboard, intro: "What needs your attention today." },
   { id: "inventory", label: "Products", icon: Package, intro: "Prices, stock, Outlet and Best Sellers." },
   { id: "orders", label: "Orders", icon: Truck, intro: "Update an order's progress and add tracking." },
@@ -15,6 +18,9 @@ const VIEWS: Array<{ id: AdminView; label: string; icon: typeof Package; intro: 
   { id: "catalog", label: "Categories", icon: FolderTree, intro: "Product categories and options such as size and colour." },
   { id: "posts", label: "Blog", icon: FileText, intro: "Write and publish articles." },
 ];
+
+const FOOTER_BUTTON =
+  "mx-3 flex min-h-11 items-center gap-3 rounded-sm px-3 text-left text-brand-grey hover:bg-brand-tint hover:text-brand-primary-dark";
 
 export function AdminShell({
   activeView,
@@ -33,6 +39,7 @@ export function AdminShell({
   const activeOrders = state.orders.filter((o) => ACTIVE_ORDER_SLUGS.has(o.status)).length;
 
   const signOut = async () => {
+    await disablePush();
     await fetch("/api/auth/logout", { method: "POST" });
     // Full reload, so no store data is carried across a sign-in change.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
@@ -90,13 +97,13 @@ export function AdminShell({
             </button>
           ))}
         </nav>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="mx-3 mt-4 mb-4 flex min-h-11 items-center gap-3 rounded-sm px-3 text-left text-brand-grey hover:bg-brand-tint hover:text-brand-primary-dark lg:mt-auto"
-        >
-          <LogOut size={18} aria-hidden /> <span className="pt-0.5">Sign out</span>
-        </button>
+        <div className="mt-4 mb-4 flex flex-col gap-1 lg:mt-auto">
+          <OrderAlertsSwitch />
+          <InstallAppButton className={FOOTER_BUTTON} />
+          <button type="button" onClick={() => void signOut()} className={FOOTER_BUTTON}>
+            <LogOut size={18} aria-hidden /> <span className="pt-0.5">Sign out</span>
+          </button>
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-9">
