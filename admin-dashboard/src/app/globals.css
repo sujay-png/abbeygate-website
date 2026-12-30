@@ -86,6 +86,37 @@
   }
 }
 
+/* A slim, rounded bar without arrows for tables that scroll sideways. */
+.overflow-x-auto::-webkit-scrollbar {
+  height: 10px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-button {
+  display: none;
+}
+
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--color-brand-field) content-box;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-brand-primary);
+}
+
+/* Firefox has no rounded bar, so it gets its own slim one. */
+@supports not selector(::-webkit-scrollbar) {
+  .overflow-x-auto {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-brand-field) transparent;
+  }
+}
+
 /* The body of a blog post while it is being edited. */
 .rich-text p,
 .rich-text ul,
