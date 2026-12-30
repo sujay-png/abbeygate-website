@@ -10,6 +10,7 @@ import { getAllStoreProducts, getStoreProductBySlug, getStoreProducts, getProduc
 import { buildDefaultTiers, getProductPricingFromProduct } from '@/features/products/services/pricing';
 import { getProductHexValues } from '@/features/products/services/product-colors';
 import { getProductBreadcrumbs } from '@/features/products/utils/breadcrumb';
+import { getNameColour } from '@/features/products/utils/product-name';
 import { getProductBaseAmount } from '@/features/products/utils/product-helpers';
 import { getBasePriceRange, getSinglePriceIncVat } from '@/features/products/utils/pricing';
 import { applyOutletDiscount, finalUnitPrice, isOutletProduct } from '@/features/products/utils/outlet';
@@ -155,8 +156,7 @@ export default async function ProductPage({ params }: PageProps) {
       const hexMap = await getProductHexValues(siblingIds);
       
       return siblings.map(sibling => {
-        const nameParts = sibling.name.split(', ');
-        const specificName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : null;
+        const specificName = getNameColour(sibling.name) || null;
         const specificSlug = specificName ? specificName.toLowerCase().replace(/\s+/g, '-') : null;
 
         const colorAttr = sibling.attributes.find(attr => attr.name === 'Colour' || attr.taxonomy === 'pa_colour');
@@ -231,15 +231,7 @@ export default async function ProductPage({ params }: PageProps) {
   
   const relatedCategoryId = collectionCategory ? collectionCategory.id : (product.categories?.[0]?.id ?? 0);
 
-  let currentColor = '';
-  let currentBaseName = '';
-  if (product.name.includes(',')) {
-    const parts = product.name.split(',');
-    currentBaseName = parts[0].trim();
-    currentColor = parts.pop()?.trim().toLowerCase() || '';
-  } else {
-    currentBaseName = product.name;
-  }
+  const currentColor = getNameColour(product.name).toLowerCase();
 
   // Same single-unit, no-customisation price as the price table on the page.
   const priceRange = getBasePriceRange(pricing.tiers, pricing.basePrice);

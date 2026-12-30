@@ -1,5 +1,6 @@
 import type { StoreProduct } from '../types/store-product';
 import { getParentColour } from './color-helpers';
+import { getBaseName, getNameColour } from './product-name';
 import { getCollectionWeight, getProductTypeWeight } from './product-helpers';
 
 export const MAX_RECOMMENDATIONS = 5;
@@ -49,7 +50,7 @@ function normalizeProductText(text: string): string {
  * line (including minor WP title typos or year tokens) are never recommended twice.
  */
 export function getParentProductKey(product: Pick<StoreProduct, 'name'>): string {
-  const baseName = product.name.split(',')[0] || product.name;
+  const baseName = getBaseName(product.name) || product.name;
   return normalizeProductText(baseName)
     .replace(/\b20\d{2}\b/g, '')
     .replace(/\s+/g, ' ')
@@ -219,8 +220,8 @@ export function getProductColours(
     }
   }
 
-  if (result.size === 0 && product.name.includes(',')) {
-    const colorSegment = normalizeProductText(product.name.split(',').pop() || '');
+  if (result.size === 0) {
+    const colorSegment = normalizeProductText(getNameColour(product.name));
     for (const part of colorSegment.split(/[\/,&\-|]+/)) {
       const parent = getParentColour(part.trim());
       if (parent) result.add(parent.slug);

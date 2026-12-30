@@ -14,6 +14,7 @@ import { findPriceTier, getBrandingSetupFee, CORNER_PAIRS_PER_PRODUCT, CUSTOMIZA
 import { getLogoAnchors, getImageBoundingBox, getProductPhysicalDimensionsMm, sanitizeImageUrl, stripHtml, isBicolourProduct, isHorizonProduct } from '../utils/product-helpers';
 import { parseCornerSizeMm, type ProductImageBounds } from '../utils/corner-clips';
 import { getColorBackground } from '../utils/color-helpers';
+import { getBaseName, getNameColour } from '../utils/product-name';
 import { finalUnitPrice, isOutletCategory, roundToPence, standardUnitPrice } from '../utils/outlet';
 import { OutletBadge, OutletPriceBreakdown, WasPrice } from './Outlet';
 import { TrustIndicators } from '@/components/home/TrustIndicators';
@@ -1321,7 +1322,7 @@ export const ProductDetailClient = ({
 
             <div className="text-center flex flex-col gap-2 z-[110]">
               <div className="text-[16px] font-bold text-brand-primary font-josefin">
-                {product.name.split(',')[0]}
+                {getBaseName(product.name)}
               </div>
               <div className="text-[11px] font-bold text-gray-500 uppercase tracking-[0.15em]">
                 {activeColorName ? `${activeColorName} - ` : ''}
@@ -1639,7 +1640,7 @@ export const ProductDetailClient = ({
           {/* Available Colours Section */}
           {colorVariants.length > 0 && (
             <div>
-              <span className="text-[14px] font-bold text-brand-body block mb-3">Colour: {product.name.split(', ').pop() || 'Selected'}</span>
+              <span className="text-[14px] font-bold text-brand-body block mb-3">Colour: {getNameColour(product.name) || product.name || 'Selected'}</span>
               <div className="flex flex-wrap items-center gap-2">
                 {colorVariants.map((color) => {
                   const isActive = product.slug === color.slug;
@@ -1857,7 +1858,7 @@ export const ProductDetailClient = ({
             })()}
             currentProductId={product.id}
             currentProductName={product.name}
-            currentColor={product.name.includes(',') ? product.name.split(',').pop()?.trim().toLowerCase() : ''}
+            currentColor={getNameColour(product.name).toLowerCase()}
             initialProductsNode={relatedProducts}
           />
         </div>

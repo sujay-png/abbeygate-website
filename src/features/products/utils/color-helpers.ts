@@ -2,6 +2,8 @@
  * Color and hex parsing helpers for product swatches and customizer styling.
  */
 
+import { getNameColour } from './product-name';
+
 /**
  * Detects whether a product is genuinely a bicolor / two-tone product based on its title/color.
  */
@@ -17,7 +19,7 @@ export function isBicolorProduct(productName?: string): boolean {
   ) {
     return true;
   }
-  const colorPart = productName.split(',').pop()?.trim().toLowerCase() || '';
+  const colorPart = getNameColour(productName).toLowerCase() || productName.toLowerCase();
   if (colorPart.includes('-') || colorPart.includes('/')) {
     const isLayout = colorPart.includes('view') || colorPart.includes('page') || colorPart.includes('ruled');
     if (!isLayout) return true;
