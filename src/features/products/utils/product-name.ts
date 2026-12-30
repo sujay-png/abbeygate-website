@@ -15,3 +15,14 @@ export function getNameColour(name?: string | null): string {
 export function getBaseName(name?: string | null): string {
   return (name || '').split(SEPARATOR)[0].trim();
 }
+
+/** WooCommerce sends "&" in names as "&amp;". React escapes text itself, so the name must be plain. */
+export function withPlainName<T extends { name?: string }>(product: T): T {
+  if (!product.name?.includes('&')) return product;
+  const name = product.name
+    .replace(/&#0*38;|&amp;/g, '&')
+    .replace(/&#8211;|&ndash;/g, '–')
+    .replace(/&#0*39;|&#8217;|&rsquo;/g, '’')
+    .replace(/&quot;/g, '"');
+  return { ...product, name };
+}

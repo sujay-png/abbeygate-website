@@ -7,6 +7,7 @@ import type {
   StoreAttribute,
   StoreAttributeTerm,
 } from "../types/store-product";
+import { withPlainName } from "../utils/product-name";
 import { woocommerceApi } from "@/lib/woocommerce/client";
 import { isHiddenCategoryId, isHiddenProduct } from "@/data/hidden-ranges";
 import type { CategoryRoute } from "@/data/category-routes";
@@ -43,7 +44,7 @@ export async function getStoreProducts(
   );
 
   // Temporarily hidden ranges (e.g. Windsor) stay in WooCommerce but are never listed.
-  const products = (data || []).filter((p) => !isHiddenProduct(p));
+  const products = (data || []).filter((p) => !isHiddenProduct(p)).map(withPlainName);
   return { products, total, totalPages };
 }
 
@@ -189,7 +190,7 @@ export const getStoreProductBySlug = cache(async (
     });
     if (!products || products.length === 0) return null;
     const product = products[0] ?? null;
-    return product && !isHiddenProduct(product) ? product : null;
+    return product && !isHiddenProduct(product) ? withPlainName(product) : null;
   } catch (error) {
     console.error(`Error in getStoreProductBySlug("${slug}"):`, error);
     return null;
@@ -203,10 +204,10 @@ export const getStoreProductById = cache(async (
   const fromCatalog = allCatalog.find((p) => p.id === id);
   if (fromCatalog) return fromCatalog;
 
-  return storeFetch<StoreProduct>(`/products/${id}`, {
+  return withPlainName(await storeFetch<StoreProduct>(`/products/${id}`, {
     revalidate: 86400,
     tags: ["products", `product-${id}`],
-  });
+  }));
 });
 
 export async function getStoreCategories(): Promise<StoreCategory[]> {
@@ -314,7 +315,7 @@ export const getAllRestProducts = cache(async (): Promise<RestProductMetaRecord[
         tags: ['products'],
       });
       if (!Array.isArray(pageItems) || pageItems.length === 0) break;
-      results.push(...pageItems);
+      results.push(...pageItems.map(withPlainName));
       if (pageItems.length < 100) break;
     }
     return results;

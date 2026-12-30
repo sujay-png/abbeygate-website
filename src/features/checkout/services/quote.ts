@@ -1,4 +1,5 @@
 import { getProductPricingFromProduct } from '@/features/products/services/pricing';
+import { withPlainName } from '@/features/products/utils/product-name';
 import { storeFetch } from '@/lib/woocommerce/store-api';
 import { woocommerceFetch } from '@/lib/woocommerce/client';
 import { calculateProductPrice, getCornerEdgesPricing, isGiftsProduct, isUvOnlyProduct, getBrandingSetupFee, CUSTOMIZATION_MIN_QTY } from '@/features/products/utils/pricing';
@@ -73,7 +74,7 @@ async function applyCoupon(code: string | undefined, amountToDiscount: number): 
 }
 
 async function getStoreProduct(productId: string): Promise<StoreProduct> {
-  return storeFetch<StoreProduct>(`/products/${productId}`, { revalidate: 60, tags: ['products', `product-${productId}`] });
+  return withPlainName(await storeFetch<StoreProduct>(`/products/${productId}`, { revalidate: 60, tags: ['products', `product-${productId}`] }));
 }
 
 const GENERIC_GROUPING_TAGS = new Set([
