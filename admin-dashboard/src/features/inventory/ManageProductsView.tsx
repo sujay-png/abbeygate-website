@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Download, RotateCcw } from "lucide-react";
+import { Copy, Download, RotateCcw } from "lucide-react";
 import { Badge, Button, Card, Empty, SearchBox, Tabs, inputClass } from "@/components/ui";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { StockInput } from "@/features/inventory/StockInput";
+import { useProductActions } from "@/features/inventory/useProductActions";
 import { useCollections } from "@/features/inventory/useCollections";
 import { api } from "@/lib/api-client";
 import { categoryTree, pickableCategories } from "@/lib/categories";
@@ -22,7 +23,7 @@ const COLLECTION_BUTTONS: Array<{ key: CollectionKey; label: string; on: string 
 ];
 
 // Sized by the list's own width, not the screen's: a table when it fits, two lines below that, a card on phones.
-const ROW_COLUMNS = "gap-x-4 @min-[860px]:grid-cols-[18px_minmax(0,1fr)_72px_150px_184px_64px]";
+const ROW_COLUMNS = "gap-x-4 @min-[860px]:grid-cols-[18px_minmax(0,1fr)_72px_150px_184px_112px] @min-[1040px]:grid-cols-[18px_minmax(0,1fr)_72px_150px_184px_184px]";
 
 export function ManageProductsView({
   tab,
@@ -35,6 +36,7 @@ export function ManageProductsView({
 }) {
   const { state, putProduct, notify, confirmAction } = useAdminStore();
   const collections = useCollections();
+  const { duplicate, deleteForever } = useProductActions();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
@@ -252,9 +254,12 @@ export function ManageProductsView({
               </div>
               <span className="col-start-2 row-start-2 font-bold tabular-nums @min-[560px]:col-start-4 @min-[560px]:row-start-1 @min-[560px]:justify-self-end @min-[860px]:col-auto @min-[860px]:row-auto @min-[860px]:justify-self-start">{formatGBP(p.price)}</span>
               {p.status === "trash" ? (
-                <div className="col-start-4 row-start-2 justify-self-end @min-[860px]:col-start-4 @min-[860px]:col-end-7 @min-[860px]:row-auto">
+                <div className="col-start-2 col-end-5 row-start-3 flex gap-2 justify-self-end @min-[560px]:row-start-2 @min-[860px]:col-start-4 @min-[860px]:col-end-7 @min-[860px]:row-auto">
                   <Button onClick={() => restore(p)}>
                     <RotateCcw size={16} aria-hidden /> Restore
+                  </Button>
+                  <Button variant="danger" onClick={() => deleteForever(p)}>
+                    Delete for good
                   </Button>
                 </div>
               ) : (
@@ -284,9 +289,17 @@ export function ManageProductsView({
                       );
                     })}
                   </div>
-                  <Button className="col-start-4 row-start-3 justify-self-end @min-[560px]:row-start-2 @min-[860px]:col-auto @min-[860px]:row-auto" onClick={() => onEditProduct(p)}>
-                    Edit
-                  </Button>
+                  <div className="col-start-2 col-end-5 row-start-4 flex gap-2 justify-self-start @min-[560px]:col-start-4 @min-[560px]:row-start-2 @min-[560px]:justify-self-end @min-[860px]:col-auto @min-[860px]:row-auto">
+                    <Button
+                      className="@min-[860px]:px-2.5 @min-[1040px]:px-4"
+                      title="Duplicate"
+                      onClick={() => duplicate(p, onEditProduct)}
+                    >
+                      <Copy size={16} aria-hidden />
+                      <span className="@min-[860px]:sr-only @min-[1040px]:not-sr-only">Duplicate</span>
+                    </Button>
+                    <Button onClick={() => onEditProduct(p)}>Edit</Button>
+                  </div>
                 </>
               )}
             </li>

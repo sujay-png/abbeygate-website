@@ -57,3 +57,6 @@ scratch/
 
 # Legacy customer artwork uploads (now stored in WP media) — never commit
 /public/uploads/
+
+# Client product data for uploading, not code
+/client-csv/

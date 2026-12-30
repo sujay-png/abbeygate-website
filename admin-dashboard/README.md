@@ -15,11 +15,12 @@ Opens at **http://localhost:3001**. Copy `.env.example` to `.env.local` first. *
 | Screen | What it does |
 |---|---|
 | Dashboard | Orders in progress, stock counts, shortcuts |
-| Products | Edit, stock, photos, Outlet and Best Sellers, spreadsheet upload |
+| Products | Add, edit, duplicate, delete, stock, photos, SEO, Outlet and Best Sellers, spreadsheet upload |
 | Orders | Status and tracking |
+| Enquiries, Support tickets | Read and reply by email. Needs `wordpress/staff-inbox.php` switched on in WPCode |
 | Coupons | Create, edit, end, delete |
 | Categories | Add and rename categories, add product options |
-| Blog | Write, edit and publish posts |
+| Blog | Write, edit and publish posts. SEO also needs `wordpress/staff-inbox.php` |
 
 ## App and order alerts
 - **Install:** "Install app" in the menu adds it to a computer or Android phone. On iPhone it shows the Add to Home Screen steps.

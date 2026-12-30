@@ -6,7 +6,7 @@ import { ProductDetailClient, type ColorVariant } from '@/features/products/comp
 import { RelatedProducts } from '@/features/products/components/RelatedProducts';
 import { FAQ } from '@/components/home/FAQ';
 import { CustomisationCTA } from '@/components/shared/CustomisationCTA';
-import { getAllStoreProducts, getStoreProductBySlug, getStoreProducts, getProductCustomTabs, getStoreProductById, getSitemapProducts } from '@/features/products/services/store-products';
+import { getAllStoreProducts, getStoreProductBySlug, getStoreProducts, getProductCustomTabs, getProductSeo, getStoreProductById, getSitemapProducts } from '@/features/products/services/store-products';
 import { buildDefaultTiers, getProductPricingFromProduct } from '@/features/products/services/pricing';
 import { getProductHexValues } from '@/features/products/services/product-colors';
 import { getProductBreadcrumbs } from '@/features/products/utils/breadcrumb';
@@ -44,8 +44,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
     const resolvedSlug = product?.slug ?? slug;
     const seoOverride = PRODUCT_SEO[resolvedSlug] || PRODUCT_SEO[slug];
-    const title = seoOverride?.title || (product ? `${product.name} | Abbeygate Business` : 'Product | Abbeygate Business');
-    const description = seoOverride?.description || product?.short_description?.replace(/<[^>]*>/g, '').slice(0, 160) || 'Bespoke corporate gifting by Abbeygate Business.';
+    const saved = product ? await getProductSeo(product.id) : null;
+    const title = saved?.title || seoOverride?.title || (product ? `${product.name} | Abbeygate Business` : 'Product | Abbeygate Business');
+    const description = saved?.description || seoOverride?.description || product?.short_description?.replace(/<[^>]*>/g, '').slice(0, 160) || 'Bespoke corporate gifting by Abbeygate Business.';
     
     return getSEOMetadata(`/product/${resolvedSlug}`, { title, description, image: product?.images?.[0]?.src });
   } catch {

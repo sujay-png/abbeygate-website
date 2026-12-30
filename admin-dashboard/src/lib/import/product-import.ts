@@ -124,14 +124,14 @@ export const FIELDS: Record<FieldKey, FieldDef> = {
     mode: "details",
     kind: "text",
     headers: ["SEO Page Title"],
-    meta: ["rank_math_title"],
+    meta: ["abbeygate_seo_title", "rank_math_title"],
   },
   seoDescription: {
     label: "SEO description",
     mode: "details",
     kind: "text",
     headers: ["SEO Meta Description"],
-    meta: ["rank_math_description"],
+    meta: ["abbeygate_seo_description", "rank_math_description"],
   },
   hex: {
     label: "Colour swatch",

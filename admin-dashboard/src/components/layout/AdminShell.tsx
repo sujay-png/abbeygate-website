@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileText, FolderTree, LayoutDashboard, LogOut, Menu, Package, RefreshCw, Tag, Truck, X } from "lucide-react";
+import { FileText, FolderTree, LayoutDashboard, LifeBuoy, LogOut, Mail, Menu, Package, RefreshCw, Tag, Truck, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { ACTIVE_ORDER_SLUGS } from "@/data/order-statuses";
@@ -14,6 +14,8 @@ export const VIEWS: Array<{ id: AdminView; label: string; icon: typeof Package; 
   { id: "overview", label: "Dashboard", icon: LayoutDashboard, intro: "What needs your attention today." },
   { id: "inventory", label: "Products", icon: Package, intro: "Prices, stock, Outlet and Best Sellers." },
   { id: "orders", label: "Orders", icon: Truck, intro: "Update an order's progress and add tracking." },
+  { id: "enquiries", label: "Enquiries", icon: Mail, intro: "Quote requests and messages from the website." },
+  { id: "tickets", label: "Support tickets", icon: LifeBuoy, intro: "Questions from customers, with your replies." },
   { id: "coupons", label: "Coupons", icon: Tag, intro: "Discount codes customers can use at checkout." },
   { id: "catalog", label: "Categories", icon: FolderTree, intro: "Product categories and options such as size and colour." },
   { id: "posts", label: "Blog", icon: FileText, intro: "Write and publish articles." },
@@ -36,7 +38,11 @@ export function AdminShell({
   const { state, status, refreshing, loadError, unavailable, refresh, toast } = useAdminStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const view = VIEWS.find((v) => v.id === activeView)!;
-  const activeOrders = state.orders.filter((o) => ACTIVE_ORDER_SLUGS.has(o.status)).length;
+  const counts: Partial<Record<AdminView, { count: number; label: string }>> = {
+    orders: { count: state.orders.filter((o) => ACTIVE_ORDER_SLUGS.has(o.status)).length, label: "in progress" },
+    enquiries: { count: state.inbox?.enquiries.filter((e) => !e.done).length ?? 0, label: "to reply" },
+    tickets: { count: state.inbox?.tickets.filter((t) => t.state === "to-reply").length ?? 0, label: "to reply" },
+  };
 
   const signOut = async () => {
     await disablePush();
@@ -88,10 +94,10 @@ export function AdminShell({
             >
               <Icon size={18} aria-hidden />
               <span className="pt-0.5">{label}</span>
-              {id === "orders" && activeOrders > 0 ? (
+              {counts[id]?.count ? (
                 <span className="ml-auto min-w-6 rounded-sm bg-brand-gold px-1.5 pt-0.5 text-center text-sm font-bold text-brand-primary-dark">
-                  {activeOrders}
-                  <span className="sr-only"> in progress</span>
+                  {counts[id].count}
+                  <span className="sr-only"> {counts[id].label}</span>
                 </span>
               ) : null}
             </button>

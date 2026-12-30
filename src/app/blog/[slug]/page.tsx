@@ -42,8 +42,8 @@ export async function generateMetadata({
     };
   }
 
-  const title = `${post.title} | Abbeygate Business`;
-  const description = post.excerpt || `Read ${post.title} on Abbeygate Business.`;
+  const title = post.seoTitle || `${post.title} | Abbeygate Business`;
+  const description = post.seoDescription || post.excerpt || `Read ${post.title} on Abbeygate Business.`;
   const canonicalUrl = `${SITE_URL}/blog/${post.slug}`;
   const imageUrl = post.featuredImage?.url || `${SITE_URL}/images/banners/hero-banner.png`;
 

@@ -8,6 +8,20 @@ export function formatGBP(value: number | null | undefined): string {
   return value.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
 }
 
+/** UK time, whichever country the reader is in. */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/London",
+  });
+}
+
 export function getStockMeta(product: Pick<Product, "stockQty" | "lowStockAt">) {
   if (product.stockQty === null) {
     return { key: "untracked" as const, label: "No stock figure", tone: "neutral" as const };

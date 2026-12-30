@@ -14,6 +14,7 @@ const EMPTY_STATE: AdminState = {
   orderStatuses: DEFAULT_ORDER_STATUSES,
   coupons: [],
   posts: [],
+  inbox: null,
   canEditMedia: false,
 };
 

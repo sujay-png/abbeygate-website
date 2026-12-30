@@ -7,6 +7,8 @@ import { AdminShell, VIEWS } from "@/components/layout/AdminShell";
 import { Button } from "@/components/ui";
 import { AdminStoreProvider, useAdminStore } from "@/context/AdminStoreContext";
 import { CouponDialog, CouponsView } from "@/features/coupons/CouponsView";
+import { EnquiriesView } from "@/features/inbox/EnquiriesView";
+import { TicketsView } from "@/features/inbox/TicketsView";
 import { CatalogView } from "@/features/inventory/CatalogView";
 import { ImportModal } from "@/features/inventory/ImportModal";
 import { ManageProductsView, type ProductTab } from "@/features/inventory/ManageProductsView";
@@ -98,6 +100,8 @@ function AdminApp() {
           />
         ) : null}
         {view === "orders" ? <OrdersView /> : null}
+        {view === "enquiries" ? <EnquiriesView /> : null}
+        {view === "tickets" ? <TicketsView /> : null}
         {view === "coupons" ? <CouponsView onEdit={(item) => setDialog({ kind: "coupon", item })} /> : null}
         {view === "catalog" ? <CatalogView /> : null}
         {view === "posts" ? <PostsView onEdit={(item) => setDialog({ kind: "post", item })} /> : null}

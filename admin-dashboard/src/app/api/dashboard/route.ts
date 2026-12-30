@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { errorResponse } from "@/lib/api-error";
+import { StoreError, errorResponse } from "@/lib/api-error";
 import { mapCoupon, type WcCoupon } from "@/lib/coupon";
 import { PRODUCT_FIELDS, mapOrder, mapPost, mapProduct, type RawWpPost, type WcOrder, type WcProduct } from "@/lib/mappers";
+import { mapInbox, type RawInbox } from "@/lib/inbox";
 import { fetchAttributes, fetchCategories } from "@/lib/store-lists";
 import { wcFetch } from "@/lib/woocommerce";
 import { hasWpAppAuth, wpFetch } from "@/lib/wp-rest";
 import { DEFAULT_ORDER_STATUSES } from "@/data/order-statuses";
-import type { AdminState } from "@/types/admin";
+import type { AdminState, Inbox } from "@/types/admin";
 
 async function fetchProducts(status: "any" | "trash"): Promise<WcProduct[]> {
   const load = (page: number) =>
@@ -21,6 +22,17 @@ async function fetchProducts(status: "any" | "trash"): Promise<WcProduct[]> {
   }
   // A product added while loading can push another onto two pages.
   return [...new Map(pages.flat().map((p) => [p.id, p])).values()];
+}
+
+async function fetchInbox(): Promise<Inbox | null> {
+  if (!hasWpAppAuth()) return null;
+  try {
+    return mapInbox(await wpFetch<RawInbox>("/staff/inbox", { namespace: "headless/v1" }));
+  } catch (err) {
+    // The WordPress snippet (wordpress/staff-inbox.php) is not switched on.
+    if (err instanceof StoreError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 export async function GET() {
@@ -38,7 +50,7 @@ export async function GET() {
     };
     const canEditMedia = hasWpAppAuth();
 
-    const [products, binned, categories, attributes, orders, statuses, coupons, posts] = await Promise.all([
+    const [products, binned, categories, attributes, orders, statuses, coupons, posts, inbox] = await Promise.all([
       fetchProducts("any"),
       section("the Bin", fetchProducts("trash"), []),
       section("categories", fetchCategories(), []),
@@ -59,6 +71,7 @@ export async function GET() {
         }),
         [],
       ),
+      section("enquiries and tickets", fetchInbox(), null),
     ]);
 
     const data: AdminState & { unavailable: string[] } = {
@@ -73,6 +86,7 @@ export async function GET() {
         : DEFAULT_ORDER_STATUSES,
       coupons: coupons.map((c) => mapCoupon(c)),
       posts: posts.filter((p) => p.slug !== "hello-world").map(mapPost),
+      inbox,
       canEditMedia,
       unavailable,
     };

@@ -34,12 +34,13 @@ export async function wpFetch<T>(
     method?: "GET" | "POST" | "PUT" | "DELETE";
     params?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
+    namespace?: "wp/v2" | "headless/v1";
     /** An image to upload to the media library, instead of a JSON body. */
     file?: { bytes: ArrayBuffer; type: string; name: string };
   } = {},
 ): Promise<T> {
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  const url = new URL(`${getStoreUrl()}/wp-json/wp/v2${normalized}`);
+  const url = new URL(`${getStoreUrl()}/wp-json/${options.namespace ?? "wp/v2"}${normalized}`);
   if (options.params) {
     for (const [k, v] of Object.entries(options.params)) {
       if (v !== undefined) url.searchParams.set(k, String(v));
