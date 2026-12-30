@@ -4,11 +4,11 @@
  *
  * Rules that keep imports safe:
  *  - Products are matched on SKU only. The sheet's product ID is never trusted.
- *  - An import only updates. It never creates a product, so it cannot create duplicates.
+ *  - Stock and details imports only update. Creating is a separate mode, in new-products.ts.
  *  - A blank cell means "leave alone", never "clear" or "zero".
  */
 
-export type ImportMode = "stock" | "details";
+export type ImportMode = "stock" | "details" | "new";
 
 export type FieldKey =
   | "stock"
@@ -32,7 +32,7 @@ type FieldKind = "integer" | "decimal" | "tiers" | "text";
 
 interface FieldDef {
   label: string;
-  mode: ImportMode;
+  mode: Exclude<ImportMode, "new">;
   kind: FieldKind;
   /** Accepted column headings, best match first. The first one is used when writing a CSV. */
   headers: string[];
@@ -144,6 +144,18 @@ export const FIELDS: Record<FieldKey, FieldDef> = {
 
 export const FIELD_KEYS = Object.keys(FIELDS) as FieldKey[];
 
+/** Columns read only when adding new products. */
+export const NEW_COLUMNS = {
+  categories: ["Categories"],
+  collection: ["Collection Name", "Collection"],
+  colour: ["Variant Colour", "Colour"],
+  size: ["Product Size", "Size"],
+  layout: ["Page Layout", "Layout"],
+  live: ["Live on abbeygate-business.com"],
+} satisfies Record<string, string[]>;
+
+export type NewColumn = keyof typeof NEW_COLUMNS;
+
 const SKU_HEADERS = ["SKU", "Current SKU on Abbeygate Business"];
 const NAME_HEADERS = ["Product Name", "Name"];
 const TABS_META = "yikes_woo_products_tabs";
@@ -155,6 +167,8 @@ export interface ImportRow {
   sku: string;
   name: string;
   values: Partial<Record<FieldKey, string>>;
+  /** Filled only when adding new products. */
+  extra?: Partial<Record<NewColumn, string>>;
 }
 
 export interface SkippedRow {
@@ -304,7 +318,7 @@ export function parseImport(csv: string, mode: ImportMode): ParsedImport {
   const nameAt = find(NAME_HEADERS);
   const columns = new Map<FieldKey, number>();
   for (const key of FIELD_KEYS) {
-    if (FIELDS[key].mode !== mode) continue;
+    if (mode !== "new" && FIELDS[key].mode !== mode) continue;
     const at = find(FIELDS[key].headers);
     if (at !== -1) columns.set(key, at);
   }
@@ -316,7 +330,22 @@ export function parseImport(csv: string, mode: ImportMode): ParsedImport {
     );
   }
 
-  const used = new Set([skuAt, nameAt, ...columns.values()]);
+  if (mode === "new") {
+    const missing = (["name", "price"] as const).filter((key) => !columns.has(key));
+    if (missing.length > 0) {
+      const names = missing.map((key) => `"${FIELDS[key].headers[0]}"`).join(" and ");
+      throw new Error(`New products also need a ${names} column.`);
+    }
+  }
+  const extras = new Map<NewColumn, number>();
+  if (mode === "new") {
+    for (const key of Object.keys(NEW_COLUMNS) as NewColumn[]) {
+      const at = find(NEW_COLUMNS[key]);
+      if (at !== -1) extras.set(key, at);
+    }
+  }
+
+  const used = new Set([skuAt, nameAt, ...columns.values(), ...extras.values()]);
   const ignoredColumns = (table[0] || [])
     .filter((h, i) => h.trim() && !used.has(i))
     .map((h) => h.replace(/\s+/g, " ").trim());
@@ -330,6 +359,10 @@ export function parseImport(csv: string, mode: ImportMode): ParsedImport {
       skipped.push({ ...at, reason: "No SKU" });
       return;
     }
+    if (mode === "new" && at.sku.includes(",")) {
+      skipped.push({ ...at, reason: "A SKU cannot contain a comma" });
+      return;
+    }
     const values: ImportRow["values"] = {};
     const errors: string[] = [];
     for (const [key, column] of columns) {
@@ -339,9 +372,23 @@ export function parseImport(csv: string, mode: ImportMode): ParsedImport {
       if ("error" in result) errors.push(result.error);
       else values[key] = result.value;
     }
+    if (mode === "new") {
+      const blank = (["name", "price"] as const).filter((key) => !values[key]);
+      if (errors.length === 0 && blank.length > 0) {
+        skipped.push({ ...at, reason: `${blank.map((key) => FIELDS[key].label).join(" and ")} is blank` });
+        return;
+      }
+    }
     if (errors.length > 0) skipped.push({ ...at, reason: errors.join("; ") });
     else if (Object.keys(values).length === 0) {
       skipped.push({ ...at, reason: mode === "stock" ? "Stock is blank" : "Nothing to import" });
+    } else if (mode === "new") {
+      const extra: ImportRow["extra"] = {};
+      for (const [key, column] of extras) {
+        const raw = (cells[column] || "").trim();
+        if (!NO_VALUE.has(raw.toLowerCase())) extra[key] = raw;
+      }
+      rows.push({ ...at, values, extra });
     } else rows.push({ ...at, values });
   });
 

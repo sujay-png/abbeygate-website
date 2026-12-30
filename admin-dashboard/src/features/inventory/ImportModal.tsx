@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { Download } from "lucide-react";
 import { Button, Dialog, ErrorText } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { api, messageOf } from "@/lib/api-client";
+import { columnGuide, templateCsv } from "@/lib/import/columns";
+import type { NewProduct } from "@/lib/import/new-products";
 import {
   FIELDS,
   decodeCsv,
@@ -18,14 +21,33 @@ import {
 } from "@/lib/import/product-import";
 
 const APPLY_SIZE = 20;
+/** Smaller, because adding a product takes the website longer than updating one. */
+const CREATE_SIZE = 10;
 const SHOWN = 100;
 
-const MODES: Array<{ id: ImportMode; title: string; text: string }> = [
-  { id: "stock", title: "Stock only", text: "Your weekly update. Nothing else on the product changes." },
-  { id: "details", title: "Product details", text: "Names, prices, descriptions and Google text. Stock is not changed." },
+const MODES: Array<{ id: ImportMode; title: string; text: string; template: string }> = [
+  {
+    id: "stock",
+    title: "Update stock",
+    text: "Your weekly update. Nothing else on the product changes.",
+    template: "abbeygate-stock-template.csv",
+  },
+  {
+    id: "details",
+    title: "Update product details",
+    text: "Names, prices, descriptions and Google text. Stock is not changed.",
+    template: "abbeygate-details-template.csv",
+  },
+  {
+    id: "new",
+    title: "Add new products",
+    text: "Adds products that are not on the website yet, as drafts. Existing ones are not changed.",
+    template: "abbeygate-new-products-template.csv",
+  },
 ];
 
 type Plan = { changes: ProductChange[]; skipped: SkippedRow[]; unchanged: number };
+type NewPlan = { add: NewProduct[]; skipped: SkippedRow[] };
 type Result = { updated: number; failed: Array<{ sku: string; error: string }> };
 
 function download(name: string, csv: string) {
@@ -46,6 +68,42 @@ const short = (value: string, field: FieldKey) => {
   return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 };
 
+function ColumnGuide({ mode, template }: { mode: ImportMode; template: string }) {
+  const columns = columnGuide(mode);
+  return (
+    <section aria-labelledby="column-guide" className="rounded-sm border border-brand-line">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-line bg-brand-page px-4 py-3">
+        <h3 id="column-guide" className="text-[15px] font-bold text-brand-primary-dark">
+          Column headings for this upload
+        </h3>
+        <Button onClick={() => download(template, templateCsv(mode))}>
+          <Download size={16} aria-hidden /> Download template
+        </Button>
+      </div>
+      <p className="px-4 pt-3 text-[15px] text-brand-grey">
+        Put the headings in the first row, spelled as below. Any order is fine, and other columns are ignored.
+        {mode === "details" ? " Include only the columns you want to update." : ""}
+      </p>
+      <div tabIndex={0} role="region" aria-labelledby="column-guide" className="max-h-64 overflow-y-auto px-4 py-2">
+        <dl className="divide-y divide-brand-line text-[15px]">
+          {columns.map((c) => (
+            <div key={c.heading} className="grid gap-x-5 gap-y-0.5 py-2.5 sm:grid-cols-2">
+              <dt className="font-bold text-brand-primary-dark">
+                {c.heading}
+                {c.required ? <span className="ml-2 font-normal text-brand-outlet">Required</span> : null}
+              </dt>
+              <dd className="min-w-0">
+                {c.help}
+                <span className="block break-words text-brand-grey">Example: {c.example}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
 export function ImportModal({ onClose }: { onClose: () => void }) {
   const { refresh } = useAdminStore();
   const [mode, setMode] = useState<ImportMode>("stock");
@@ -53,6 +111,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   const [csv, setCsv] = useState("");
   const [excluded, setExcluded] = useState<FieldKey[]>([]);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [newPlan, setNewPlan] = useState<NewPlan | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,7 +127,11 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
   }, [csv, mode]);
 
   const fields = (parsed?.fields || []).filter((f) => !excluded.includes(f));
-  const skipped = [...(parsed?.skipped || []), ...(plan?.skipped || [])].sort((a, b) => a.row - b.row);
+  const skipped = [...(parsed?.skipped || []), ...(plan?.skipped || []), ...(newPlan?.skipped || [])].sort((a, b) => a.row - b.row);
+
+  const isNew = mode === "new";
+  const checked = isNew ? newPlan : plan;
+  const count = isNew ? (newPlan?.add.length ?? 0) : (plan?.changes.length ?? 0);
 
   const chooseFile = async (file: File | undefined) => {
     if (!file) return;
@@ -82,7 +145,8 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      setPlan(await callImport<Plan>({ action: "preview", rows: parsed.rows, fields }));
+      if (isNew) setNewPlan(await callImport<NewPlan>({ action: "preview-new", rows: parsed.rows, fields }));
+      else setPlan(await callImport<Plan>({ action: "preview", rows: parsed.rows, fields }));
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -118,6 +182,39 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     setBusy(false);
   };
 
+  const create = async () => {
+    if (!parsed || !newPlan) return;
+    setBusy(true);
+    setError("");
+    const rowByNumber = new Map(parsed.rows.map((r) => [r.row, r]));
+    const total: Result = { updated: 0, failed: [] };
+    for (let i = 0; i < newPlan.add.length; i += CREATE_SIZE) {
+      setProgress(i);
+      const group = newPlan.add.slice(i, i + CREATE_SIZE);
+      try {
+        const res = await callImport<{ created: number; failed: Result["failed"] }>({
+          action: "create",
+          fields,
+          rows: group.map((p) => rowByNumber.get(p.row)),
+        });
+        total.updated += res.created;
+        total.failed.push(...res.failed);
+      } catch (err) {
+        const message = messageOf(err);
+        total.failed.push(...group.map((p) => ({ sku: p.sku, error: message })));
+      }
+    }
+    setProgress(null);
+    setResult(total);
+    setBusy(false);
+  };
+
+  const back = () => {
+    setPlan(null);
+    setNewPlan(null);
+    setError("");
+  };
+
   const close = () => {
     if (busy) return;
     onClose();
@@ -131,14 +228,14 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       onClose={close}
       footer={
         <>
-          <Button disabled={busy} onClick={plan && !result ? () => setPlan(null) : close}>
-            {result ? "Close" : plan ? "Back" : "Cancel"}
+          <Button disabled={busy} onClick={checked && !result ? back : close}>
+            {result ? "Close" : checked ? "Back" : "Cancel"}
           </Button>
-          {result ? null : plan ? (
-            <Button variant="primary" disabled={busy || plan.changes.length === 0} onClick={() => void apply()}>
+          {result ? null : checked ? (
+            <Button variant="primary" disabled={busy || count === 0} onClick={() => void (isNew ? create() : apply())}>
               {progress !== null
-                ? `Updating ${progress} of ${plan.changes.length}…`
-                : `Update ${plural(plan.changes.length)}`}
+                ? `${isNew ? "Adding" : "Updating"} ${progress} of ${count}…`
+                : `${isNew ? "Add" : "Update"} ${plural(count)}`}
             </Button>
           ) : (
             <Button
@@ -146,7 +243,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
               disabled={busy || !parsed || parsed.rows.length === 0 || fields.length === 0}
               onClick={() => void preview()}
             >
-              {busy ? "Checking…" : "Check changes"}
+              {busy ? "Checking…" : isNew ? "Check new products" : "Check changes"}
             </Button>
           )}
         </>
@@ -155,11 +252,13 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       {result ? (
         <>
           <p role="status" className="font-bold text-brand-primary-dark">
-            {plural(result.updated)} updated
+            {plural(result.updated)} {isNew ? "added" : "updated"}
             {result.failed.length > 0 ? `, ${result.failed.length} failed` : ""}.
           </p>
           <p className="text-[15px] text-brand-grey">
-            Keep the file that was just downloaded. Uploading it puts the old values back.
+            {isNew
+              ? "They are saved as drafts, so customers cannot see them yet. Find them in the Drafts tab, add photos, then publish."
+              : "Keep the file that was just downloaded. Uploading it puts the old values back."}
           </p>
           {result.failed.length > 0 ? (
             <ul className="text-[15px] text-brand-outlet">
@@ -171,12 +270,40 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
             </ul>
           ) : null}
         </>
-      ) : plan ? (
+      ) : checked ? (
         <>
           <p className="font-bold text-brand-primary-dark">
-            {plan.changes.length} to update, {plan.unchanged} already correct, {skipped.length} skipped
+            {plan
+              ? `${plan.changes.length} to update, ${plan.unchanged} already correct, ${skipped.length} skipped`
+              : `${count} to add as drafts, ${skipped.length} skipped`}
           </p>
-          {plan.changes.length > 0 ? (
+          {newPlan && newPlan.add.length > 0 ? (
+            <ul className="max-h-[38vh] divide-y divide-brand-line overflow-y-auto rounded-sm border border-brand-line text-[15px]">
+              {newPlan.add.map((p) => (
+                <li key={p.row} className="px-3 py-2">
+                  <strong className="text-brand-primary-dark">{p.name}</strong>{" "}
+                  <span className="text-brand-grey">
+                    {p.sku} · £{Number(p.price).toFixed(2)}
+                  </span>
+                  <div className="mt-0.5">{[...p.categories, ...p.options].join(" · ") || "No category or filters"}</div>
+                  {p.unmatched.length > 0 ? (
+                    <div className="mt-0.5 text-brand-outlet">Not on the website: {p.unmatched.join(", ")}</div>
+                  ) : null}
+                  {p.outlet ? (
+                    <div className="mt-0.5 text-brand-grey">
+                      Marked for Outlet. Switch it on in the product list, as it takes 50% off.
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {newPlan?.add.some((p) => p.unmatched.length > 0) ? (
+            <p className="text-[15px] text-brand-grey">
+              Products are still added without the parts marked “Not on the website”. You can choose those when editing.
+            </p>
+          ) : null}
+          {plan && plan.changes.length > 0 ? (
             <div className="max-h-[38vh] overflow-y-auto rounded-sm border border-brand-line">
               {plan.changes.slice(0, SHOWN).map((c) => (
                 <div key={c.id} className="border-b border-brand-line px-3 py-2 text-[15px] last:border-0">
@@ -199,7 +326,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
             </div>
           ) : null}
           <div className="flex flex-wrap gap-4 text-[15px]">
-            {plan.changes.length > 0 ? (
+            {plan && plan.changes.length > 0 ? (
               <button
                 type="button"
                 className="text-brand-primary underline"
@@ -254,11 +381,10 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <p className="text-brand-grey">
-            Save the sheet as “CSV UTF-8” first. Products are matched by SKU, blank cells are ignored, and new products are
-            never created.
+            Save the sheet as “CSV UTF-8” first. You will see every change before anything is saved.
           </p>
-          <fieldset className="grid gap-3 sm:grid-cols-2">
-            <legend className="mb-1 text-[15px] font-bold text-brand-primary-dark">What should this update?</legend>
+          <fieldset className="grid gap-3 sm:grid-cols-3">
+            <legend className="mb-1 text-[15px] font-bold text-brand-primary-dark">What do you want to do?</legend>
             {MODES.map((m) => (
               <label
                 key={m.id}
@@ -274,6 +400,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                   onChange={() => {
                     setMode(m.id);
                     setExcluded([]);
+                    setError("");
                   }}
                 />
                 <strong className="text-brand-primary-dark">{m.title}</strong>
@@ -281,6 +408,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
               </label>
             ))}
           </fieldset>
+          <ColumnGuide key={mode} mode={mode} template={MODES.find((m) => m.id === mode)!.template} />
           <label className="block cursor-pointer">
             <div className="grid h-20 place-items-center rounded-sm border-2 border-dashed border-brand-field bg-brand-cream text-[15px] font-bold text-brand-primary">
               {fileName || "Choose your CSV file"}
@@ -298,7 +426,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
           {parsed ? (
             <div className="text-[15px]">
               <div className="mb-1 font-bold text-brand-primary-dark">
-                {parsed.rows.length} rows found. Update these columns:
+                {parsed.rows.length} rows found. {isNew ? "Use" : "Update"} these columns:
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {parsed.fields.map((f) => (
@@ -306,6 +434,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
                     <input
                       type="checkbox"
                       checked={!excluded.includes(f)}
+                      disabled={isNew && (f === "name" || f === "price")}
                       onChange={() =>
                         setExcluded((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]))
                       }

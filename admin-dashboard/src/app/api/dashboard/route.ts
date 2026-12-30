@@ -2,36 +2,25 @@ import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/api-error";
 import { mapCoupon, type WcCoupon } from "@/lib/coupon";
 import { PRODUCT_FIELDS, mapOrder, mapPost, mapProduct, type RawWpPost, type WcOrder, type WcProduct } from "@/lib/mappers";
+import { fetchAttributes, fetchCategories } from "@/lib/store-lists";
 import { wcFetch } from "@/lib/woocommerce";
-import { decodeHtml, hasWpAppAuth, wpFetch } from "@/lib/wp-rest";
+import { hasWpAppAuth, wpFetch } from "@/lib/wp-rest";
 import { DEFAULT_ORDER_STATUSES } from "@/data/order-statuses";
 import type { AdminState } from "@/types/admin";
 
-type WcTerm = { id: number; name: string; slug: string; parent?: number; count?: number };
-
 async function fetchProducts(status: "any" | "trash"): Promise<WcProduct[]> {
-  const all: WcProduct[] = [];
-  for (let page = 1; page <= 20; page += 1) {
-    const batch = await wcFetch<WcProduct[]>("/products", {
+  const load = (page: number) =>
+    wcFetch<WcProduct[]>("/products", {
       params: { per_page: 100, page, status, orderby: "date", order: "desc", _fields: PRODUCT_FIELDS },
     });
-    all.push(...batch);
-    if (batch.length < 100) break;
+  // Each page takes WordPress about two seconds, so the usual number is loaded together.
+  const together = status === "any" ? 3 : 1;
+  const pages = await Promise.all(Array.from({ length: together }, (_, i) => load(i + 1)));
+  for (let page = together + 1; page <= 20 && pages[pages.length - 1].length === 100; page += 1) {
+    pages.push(await load(page));
   }
-  return all;
-}
-
-async function fetchAttributes() {
-  const groups = await wcFetch<WcTerm[]>("/products/attributes");
-  return Promise.all(
-    groups.map(async (a) => ({
-      id: a.id,
-      name: a.name,
-      terms: (
-        await wcFetch<WcTerm[]>(`/products/attributes/${a.id}/terms`, { params: { per_page: 100 } })
-      ).map((t) => decodeHtml(t.name)),
-    })),
-  );
+  // A product added while loading can push another onto two pages.
+  return [...new Map(pages.flat().map((p) => [p.id, p])).values()];
 }
 
 export async function GET() {
@@ -52,11 +41,7 @@ export async function GET() {
     const [products, binned, categories, attributes, orders, statuses, coupons, posts] = await Promise.all([
       fetchProducts("any"),
       section("the Bin", fetchProducts("trash"), []),
-      section(
-        "categories",
-        wcFetch<WcTerm[]>("/products/categories", { params: { per_page: 100, hide_empty: false } }),
-        [],
-      ),
+      section("categories", fetchCategories(), []),
       section("product options", fetchAttributes(), []),
       section(
         "orders",
@@ -78,15 +63,7 @@ export async function GET() {
 
     const data: AdminState & { unavailable: string[] } = {
       products: [...products, ...binned].map(mapProduct),
-      categories: categories
-        .filter((c) => c.slug !== "uncategorized")
-        .map((c) => ({
-          id: c.id,
-          name: decodeHtml(c.name),
-          slug: c.slug,
-          parentId: c.parent || 0,
-          count: c.count || 0,
-        })),
+      categories,
       attributes,
       orders: orders.filter((o) => o.status !== "checkout-draft").map(mapOrder),
       orderStatuses: statuses.length
