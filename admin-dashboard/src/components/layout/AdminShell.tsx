@@ -1,103 +1,36 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  LayoutDashboard,
-  LogOut,
-  Package,
-  FolderTree,
-  Truck,
-  FileText,
-  Tag,
-  Mail,
-  MessageSquare,
-  Menu,
-  X,
-  Plus,
-  RefreshCw,
-} from "lucide-react";
-import type { AdminView } from "@/types/admin";
+import { FileText, FolderTree, LayoutDashboard, LogOut, Menu, Package, RefreshCw, Tag, Truck, X } from "lucide-react";
+import { Button } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import { getStockMeta } from "@/data/seed";
 import { ACTIVE_ORDER_SLUGS } from "@/data/order-statuses";
+import type { AdminView } from "@/types/admin";
 
-const VIEW_META: Record<AdminView, { title: string; cta: string }> = {
-  overview: { title: "Dashboard", cta: "Add Product" },
-  inventory: { title: "Manage Products", cta: "Add Product" },
-  catalog: { title: "Categories & Attributes", cta: "Add Product" },
-  orders: { title: "Orders & Tracking", cta: "Add Product" },
-  posts: { title: "Posts", cta: "Add Post" },
-  coupons: { title: "Coupons", cta: "New Coupon" },
-  enquiries: { title: "Enquiries", cta: "Add Enquiry" },
-  tickets: { title: "Support Tickets", cta: "Add Ticket" },
-};
+const VIEWS: Array<{ id: AdminView; label: string; icon: typeof Package; intro: string }> = [
+  { id: "overview", label: "Dashboard", icon: LayoutDashboard, intro: "What needs your attention today." },
+  { id: "inventory", label: "Products", icon: Package, intro: "Prices, stock, Outlet and Best Sellers." },
+  { id: "orders", label: "Orders", icon: Truck, intro: "Update an order's progress and add tracking." },
+  { id: "coupons", label: "Coupons", icon: Tag, intro: "Discount codes customers can use at checkout." },
+  { id: "catalog", label: "Categories", icon: FolderTree, intro: "Product categories and options such as size and colour." },
+  { id: "posts", label: "Blog", icon: FileText, intro: "Write and publish articles." },
+];
 
 export function AdminShell({
   activeView,
   onNavigate,
-  onPrimaryAction,
+  actions,
   children,
 }: {
   activeView: AdminView;
   onNavigate: (view: AdminView) => void;
-  onPrimaryAction: () => void;
+  actions: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { state, loading, loadError, refreshLive, toastMessage } = useAdminStore();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
-  const lowCount = state.products.filter(
-    (p) => p.status !== "trash" && ["low", "out"].includes(getStockMeta(p).key),
-  ).length;
-  const procOrders = state.orders.filter((o) =>
-    ACTIVE_ORDER_SLUGS.has(o.status),
-  ).length;
-  const openEnq = state.enquiries.filter((e) => e.status !== "replied").length;
-  const openTkt = state.tickets.filter((t) => t.status === "open").length;
-
-  const navItems: Array<{
-    id: AdminView;
-    label: string;
-    icon: React.ReactNode;
-    badge?: number;
-    muted?: boolean;
-  }> = [
-    { id: "overview", label: "Dashboard", icon: <LayoutDashboard size={17} /> },
-    {
-      id: "inventory",
-      label: "Manage Products",
-      icon: <Package size={17} />,
-      badge: lowCount || undefined,
-    },
-    {
-      id: "catalog",
-      label: "Categories & Attributes",
-      icon: <FolderTree size={17} />,
-    },
-    {
-      id: "orders",
-      label: "Orders",
-      icon: <Truck size={17} />,
-      badge: procOrders || undefined,
-      muted: true,
-    },
-    { id: "posts", label: "Posts", icon: <FileText size={17} /> },
-    { id: "coupons", label: "Coupons", icon: <Tag size={17} /> },
-    {
-      id: "enquiries",
-      label: "Enquiries",
-      icon: <Mail size={17} />,
-      badge: openEnq || undefined,
-    },
-    {
-      id: "tickets",
-      label: "Tickets",
-      icon: <MessageSquare size={17} />,
-      badge: openTkt || undefined,
-    },
-  ];
-
-  const meta = VIEW_META[activeView];
+  const { state, status, refreshing, loadError, unavailable, refresh, toast } = useAdminStore();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const view = VIEWS.find((v) => v.id === activeView)!;
+  const activeOrders = state.orders.filter((o) => ACTIVE_ORDER_SLUGS.has(o.status)).length;
 
   const signOut = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -106,155 +39,118 @@ export function AdminShell({
     window.location.assign("/login");
   };
 
-  const handleNav = (id: AdminView) => {
-    onNavigate(id);
-    setMobileOpen(false);
-  };
+  const logo = (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img src="/images/logo/abbeygate-business-logo.png" alt="Abbeygate Business" className="h-11 w-auto object-contain" />
+  );
 
   return (
-    <div className="flex min-h-screen">
+    <div className="lg:flex">
+      <div className="sticky top-0 z-20 flex items-center justify-between border-b border-brand-line bg-white px-4 py-2.5 lg:hidden">
+        {logo}
+        <button
+          type="button"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          className="grid size-11 place-items-center rounded-sm text-brand-primary-dark hover:bg-brand-tint"
+        >
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[244px] shrink-0 flex-col gap-5 bg-brand-primary-dark px-3.5 py-5 text-brand-cream transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`${menuOpen ? "flex" : "hidden"} flex-col border-brand-line bg-white max-lg:border-b lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:border-r`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex flex-1 items-center justify-center rounded-[5px] bg-white px-3 py-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/logo/abbeygate-business-logo.png"
-              alt="Abbeygate Business"
-              className="max-h-8 w-auto object-contain"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="rounded-[5px] p-1.5 text-brand-cream hover:bg-white/10 lg:hidden"
-            aria-label="Close menu"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <nav className="flex flex-col gap-1" aria-label="Main navigation">
-          {navItems.map((item) => {
-            const isActive = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNav(item.id)}
-                className={`flex w-full items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-[13.5px] transition ${
-                  isActive
-                    ? "bg-brand-primary font-bold text-white shadow-[inset_3px_0_0_#c9a63f]"
-                    : "text-brand-cream/85 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {item.icon}
-                <span className="truncate">{item.label}</span>
-                {item.badge ? (
-                  <span
-                    className={`ml-auto rounded-[4px] px-1.5 py-0.5 text-[10.5px] font-bold ${
-                      item.muted
-                        ? "bg-white/15 text-brand-cream"
-                        : "bg-brand-gold text-brand-primary-dark"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+        <div className="hidden px-6 pt-7 pb-8 lg:block">{logo}</div>
+        <nav aria-label="Main" className="flex flex-col gap-1 px-3 max-lg:pt-3">
+          {VIEWS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={id === activeView ? "page" : undefined}
+              onClick={() => {
+                onNavigate(id);
+                setMenuOpen(false);
+              }}
+              className={`flex min-h-11 items-center gap-3 rounded-sm px-3 text-left text-base transition-colors ${
+                id === activeView
+                  ? "bg-brand-primary font-bold text-white"
+                  : "text-brand-body hover:bg-brand-tint hover:text-brand-primary-dark"
+              }`}
+            >
+              <Icon size={18} aria-hidden />
+              <span className="pt-0.5">{label}</span>
+              {id === "orders" && activeOrders > 0 ? (
+                <span className="ml-auto min-w-6 rounded-sm bg-brand-gold px-1.5 pt-0.5 text-center text-sm font-bold text-brand-primary-dark">
+                  {activeOrders}
+                  <span className="sr-only"> in progress</span>
+                </span>
+              ) : null}
+            </button>
+          ))}
         </nav>
-
         <button
           type="button"
           onClick={() => void signOut()}
-          className="mt-auto flex items-center gap-3 rounded-[5px] px-3 py-2.5 text-left text-[13.5px] text-brand-cream/85 transition hover:bg-white/10 hover:text-white"
+          className="mx-3 mt-4 mb-4 flex min-h-11 items-center gap-3 rounded-sm px-3 text-left text-brand-grey hover:bg-brand-tint hover:text-brand-primary-dark lg:mt-auto"
         >
-          <LogOut size={17} /> Sign out
+          <LogOut size={18} aria-hidden /> <span className="pt-0.5">Sign out</span>
         </button>
       </aside>
 
-      {mobileOpen ? (
-        <button
-          type="button"
-          aria-label="Close menu backdrop"
-          onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-30 bg-brand-body/45 lg:hidden"
-        />
-      ) : null}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-brand-primary-dark/14 bg-white px-4 py-3.5 sm:px-7">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-[8px] bg-brand-primary-dark text-brand-cream lg:hidden"
-              aria-label="Open menu"
-            >
-              <Menu size={18} />
-            </button>
-            <h1 className="truncate text-xl font-bold text-brand-primary-dark">
-              {meta.title}
-            </h1>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void refreshLive(true)}
-              disabled={loading}
-              title="Refresh data from WordPress"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-[#d4cfc7] bg-white px-3 text-xs font-bold text-brand-primary-dark transition hover:border-brand-accent hover:bg-brand-tint disabled:opacity-60"
-            >
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
-            <button
-              type="button"
-              onClick={onPrimaryAction}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[5px] bg-brand-primary px-3.5 text-sm font-bold text-white transition hover:bg-brand-primary-dark"
-            >
-              <Plus size={15} />
-              <span>{meta.cta}</span>
-            </button>
-          </div>
-        </header>
-
-        <main className="mx-auto flex w-full max-w-[1220px] flex-1 flex-col gap-5 px-4 py-6 pb-14 sm:px-7">
-          {loadError ? (
-            <div className="rounded-[8px] border border-[#d1b051] bg-[#fcf2d6] px-4 py-2.5 text-xs text-[#694900]">
-              {loadError}
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-9">
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-6">
+          <header className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="text-[30px] leading-tight">{view.label}</h1>
+              <p className="mt-1 text-brand-grey">{view.intro}</p>
             </div>
+            {status === "ready" ? (
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={refreshing} onClick={() => void refresh()}>
+                  <RefreshCw size={16} aria-hidden className={refreshing ? "animate-spin" : ""} />
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </Button>
+                {actions}
+              </div>
+            ) : null}
+          </header>
+
+          {status === "ready" && (loadError || unavailable.length > 0) ? (
+            <p role="alert" className="rounded-sm bg-[#faeecb] px-4 py-3 text-[#6b4a00]">
+              {loadError
+                ? "Could not refresh, so you may be looking at older information. Please try again."
+                : `Could not load ${unavailable.join(", ")}. Everything else is up to date. Refresh to try again.`}
+            </p>
           ) : null}
 
-          {loading ? (
-            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {status === "loading" ? (
+            <div role="status" className="grid gap-5 sm:grid-cols-2">
+              <span className="sr-only">Loading…</span>
               {[1, 2, 3, 4].map((n) => (
-                <div
-                  key={n}
-                  className="h-24 animate-pulse rounded-[10px] border border-brand-primary-dark/10 bg-white/70"
-                />
+                <div key={n} className="h-36 animate-pulse rounded-sm border border-brand-line bg-white" />
               ))}
+            </div>
+          ) : status === "failed" ? (
+            <div className="rounded-sm border border-brand-line bg-white px-6 py-16 text-center">
+              <h2 className="text-xl">We could not load your store</h2>
+              <p className="mt-2 mb-5 text-brand-grey">{loadError}</p>
+              <Button variant="primary" disabled={refreshing} onClick={() => void refresh()}>
+                {refreshing ? "Trying…" : "Try again"}
+              </Button>
             </div>
           ) : (
             children
           )}
-        </main>
-      </div>
-
-      {toastMessage ? (
-        <div
-          role="status"
-          className="fixed right-5 bottom-5 z-50 rounded-[8px] border-l-4 border-brand-gold bg-brand-primary-dark px-4 py-3 text-sm font-medium text-brand-cream shadow-lg"
-        >
-          {toastMessage}
         </div>
-      ) : null}
+      </main>
+
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-5 z-50 flex justify-center">
+        {toast ? (
+          <p className="rounded-sm bg-brand-primary-dark px-5 py-3 font-bold text-white shadow-lg">{toast}</p>
+        ) : null}
+      </div>
     </div>
   );
 }

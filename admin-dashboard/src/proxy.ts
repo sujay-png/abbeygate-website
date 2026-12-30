@@ -8,7 +8,8 @@ import { SESSION_COOKIE, isLoginConfigured, isValidSession } from "@/lib/session
 export function proxy(request: NextRequest) {
   if (!isLoginConfigured()) {
     if (process.env.NODE_ENV !== "production") return NextResponse.next();
-    return new NextResponse("Set WP_HEADLESS_SECRET and SESSION_SECRET to use the admin dashboard.", { status: 503 });
+    console.error("[admin-dashboard] Set WP_HEADLESS_SECRET and SESSION_SECRET to enable sign-in.");
+    return new NextResponse("The dashboard is not available right now. Please contact support.", { status: 503 });
   }
 
   const { pathname } = request.nextUrl;

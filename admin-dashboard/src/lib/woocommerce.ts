@@ -1,3 +1,5 @@
+import { StoreError } from "./api-error";
+
 /**
  * Server-side WooCommerce REST API helper (wc/v3).
  * Never import this into client components.
@@ -40,7 +42,16 @@ function parseJsonSafe<T>(text: string): T {
     if (start !== -1) {
       return JSON.parse(text.slice(start)) as T;
     }
-    throw new Error(`Invalid JSON from WooCommerce: ${text.slice(0, 160)}`);
+    throw new StoreError(`Invalid JSON from WooCommerce: ${text.slice(0, 160)}`);
+  }
+}
+
+/** The "code" of a WordPress REST error, or "" when the reply is not JSON. */
+export function errorCode(text: string): string {
+  try {
+    return String((JSON.parse(text) as { code?: string }).code || "");
+  } catch {
+    return "";
   }
 }
 
@@ -50,16 +61,16 @@ export async function wcFetch<T>(
     method?: "GET" | "POST" | "PUT" | "DELETE";
     params?: Record<string, string | number | boolean | undefined>;
     body?: unknown;
+    /** REST namespace, for plugins that accept the same keys. */
+    namespace?: string;
   } = {},
 ): Promise<T> {
   if (!hasWooCredentials()) {
-    throw new Error(
-      "Missing WOOCOMMERCE_CONSUMER_KEY or WOOCOMMERCE_CONSUMER_SECRET in admin-dashboard/.env.local",
-    );
+    throw new StoreError("WOOCOMMERCE_CONSUMER_KEY or WOOCOMMERCE_CONSUMER_SECRET is not set");
   }
 
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  const url = new URL(`${getStoreUrl()}/wp-json/wc/v3${normalized}`);
+  const url = new URL(`${getStoreUrl()}/wp-json/${options.namespace ?? "wc/v3"}${normalized}`);
   if (options.params) {
     for (const [k, v] of Object.entries(options.params)) {
       if (v !== undefined) url.searchParams.set(k, String(v));
@@ -78,13 +89,9 @@ export async function wcFetch<T>(
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`WooCommerce ${res.status}: ${errText.slice(0, 240)}`);
+    throw new StoreError(`WooCommerce ${res.status}: ${errText.slice(0, 240)}`, res.status, errorCode(errText));
   }
 
   const text = await res.text();
   return parseJsonSafe<T>(text);
-}
-
-export function stripHtml(input?: string | null): string {
-  return (input || "").replace(/<[^>]+>/g, "").trim();
 }

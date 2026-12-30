@@ -1,65 +1,35 @@
 import { NextResponse } from "next/server";
+import { errorResponse } from "@/lib/api-error";
+import { mapProduct, type WcProduct } from "@/lib/mappers";
+import { productPayload, type ProductInput } from "@/lib/product-payload";
 import { wcFetch } from "@/lib/woocommerce";
 
-export async function PUT(
-  req: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+type Context = { params: Promise<{ id: string }> };
+
+export async function PUT(req: Request, context: Context) {
   try {
-    const { id } = await context.params;
-    const body = (await req.json()) as Record<string, unknown>;
-
-    const payload: Record<string, unknown> = {};
-    if (body.name !== undefined) payload.name = String(body.name).trim();
-    if (body.sku !== undefined) payload.sku = String(body.sku).trim();
-    if (body.price !== undefined) payload.regular_price = String(body.price);
-    if (body.description !== undefined) payload.short_description = String(body.description);
-    if (body.status !== undefined) payload.status = String(body.status);
-    if (body.stockQty !== undefined) {
-      payload.manage_stock = true;
-      payload.stock_quantity = Number(body.stockQty);
-      payload.stock_status = Number(body.stockQty) > 0 ? "instock" : "outofstock";
-    }
-    if (body.lowStockAt !== undefined) payload.low_stock_amount = Number(body.lowStockAt);
-    if (body.categoryId) {
-      // The dashboard edits the first category only. Keep the rest, which drive the storefront menus.
-      const current = await wcFetch<{ categories?: Array<{ id: number }> }>(`/products/${id}`);
-      const others = (current.categories || []).slice(1).map((c) => c.id);
-      payload.categories = [...new Set([Number(body.categoryId), ...others])].map((cid) => ({ id: cid }));
-    }
-    if (body.brandId) payload.brands = [{ id: Number(body.brandId) }];
-    if (Array.isArray(body.wcAttributes)) payload.attributes = body.wcAttributes;
-
-    const updated = await wcFetch(`/products/${id}`, {
+    const id = Number((await context.params).id);
+    const input = (await req.json()) as ProductInput;
+    // Extra photos and options that the form does not show must survive the save.
+    const current =
+      input.photoId !== undefined || input.attributes ? await wcFetch<WcProduct>(`/products/${id}`) : {};
+    const updated = await wcFetch<WcProduct>(`/products/${id}`, {
       method: "PUT",
-      body: payload,
+      body: productPayload(input, current),
     });
-    return NextResponse.json(updated);
+    return NextResponse.json(mapProduct(updated));
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to update product" },
-      { status: 500 },
-    );
+    return errorResponse(err, "The product could not be saved.");
   }
 }
 
-export async function DELETE(
-  req: Request,
-  context: { params: Promise<{ id: string }> },
-) {
+/** Moves the product to the Bin. Permanent deletion is deliberately not offered here. */
+export async function DELETE(_req: Request, context: Context) {
   try {
-    const { id } = await context.params;
-    const url = new URL(req.url);
-    const force = url.searchParams.get("force") === "true";
-    const deleted = await wcFetch(`/products/${id}`, {
-      method: "DELETE",
-      params: { force },
-    });
-    return NextResponse.json(deleted);
+    const id = Number((await context.params).id);
+    await wcFetch(`/products/${id}`, { method: "DELETE", params: { force: false } });
+    return NextResponse.json({ ok: true });
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to delete product" },
-      { status: 500 },
-    );
+    return errorResponse(err, "The product could not be moved to the Bin.");
   }
 }

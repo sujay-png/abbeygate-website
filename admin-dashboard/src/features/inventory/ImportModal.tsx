@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { Button, Dialog, ErrorText } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
+import { api, messageOf } from "@/lib/api-client";
 import {
   FIELDS,
   decodeCsv,
@@ -19,8 +21,8 @@ const APPLY_SIZE = 20;
 const SHOWN = 100;
 
 const MODES: Array<{ id: ImportMode; title: string; text: string }> = [
-  { id: "stock", title: "Stock only", text: "Weekly update. Changes quantities and availability, nothing else." },
-  { id: "details", title: "Product details", text: "Names, prices, descriptions and SEO. Never touches stock." },
+  { id: "stock", title: "Stock only", text: "Your weekly update. Nothing else on the product changes." },
+  { id: "details", title: "Product details", text: "Names, prices, descriptions and Google text. Stock is not changed." },
 ];
 
 type Plan = { changes: ProductChange[]; skipped: SkippedRow[]; unchanged: number };
@@ -34,16 +36,9 @@ function download(name: string, csv: string) {
   URL.revokeObjectURL(a.href);
 }
 
-async function callImport<T>(body: unknown): Promise<T> {
-  const res = await fetch("/api/products/import", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || "Import failed.");
-  return json as T;
-}
+const callImport = <T,>(body: unknown) => api<T>("/api/products/import", "POST", body);
+
+const plural = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
 
 const short = (value: string, field: FieldKey) => {
   if (value === "") return field === "stock" ? "not tracked" : "empty";
@@ -51,10 +46,8 @@ const short = (value: string, field: FieldKey) => {
   return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 };
 
-const buttonClass = "h-9 rounded-[5px] px-3 text-xs font-bold disabled:opacity-50";
-
 export function ImportModal({ onClose }: { onClose: () => void }) {
-  const { isLive, refreshLive } = useAdminStore();
+  const { refresh } = useAdminStore();
   const [mode, setMode] = useState<ImportMode>("stock");
   const [fileName, setFileName] = useState("");
   const [csv, setCsv] = useState("");
@@ -91,7 +84,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     try {
       setPlan(await callImport<Plan>({ action: "preview", rows: parsed.rows, fields }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Preview failed.");
+      setError(messageOf(err));
     } finally {
       setBusy(false);
     }
@@ -116,7 +109,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
         total.updated += res.updated;
         total.failed.push(...res.failed);
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Request failed";
+        const message = messageOf(err);
         total.failed.push(...group.map((c) => ({ sku: c.sku, error: message })));
       }
     }
@@ -125,241 +118,215 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
     setBusy(false);
   };
 
-  // Refreshing unmounts this view, so it waits until the result has been read.
-  const closeResult = () => {
+  const close = () => {
+    if (busy) return;
     onClose();
-    void refreshLive(false);
+    if (result) void refresh();
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-brand-body/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import CSV"
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-[6px] border border-[#dad5cc] bg-white shadow-xl"
-      >
-        <div className="border-b border-[#dad5cc] px-6 py-4">
-          <h3 className="text-lg font-bold text-brand-primary-dark">Import CSV</h3>
-          <p className="mt-0.5 text-xs text-brand-grey">
-            Updates existing products by SKU. It never creates products, and blank cells are left alone.
+    <Dialog
+      title="Upload spreadsheet"
+      width="max-w-3xl"
+      onClose={close}
+      footer={
+        <>
+          <Button disabled={busy} onClick={plan && !result ? () => setPlan(null) : close}>
+            {result ? "Close" : plan ? "Back" : "Cancel"}
+          </Button>
+          {result ? null : plan ? (
+            <Button variant="primary" disabled={busy || plan.changes.length === 0} onClick={() => void apply()}>
+              {progress !== null
+                ? `Updating ${progress} of ${plan.changes.length}…`
+                : `Update ${plural(plan.changes.length)}`}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={busy || !parsed || parsed.rows.length === 0 || fields.length === 0}
+              onClick={() => void preview()}
+            >
+              {busy ? "Checking…" : "Check changes"}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {result ? (
+        <>
+          <p role="status" className="font-bold text-brand-primary-dark">
+            {plural(result.updated)} updated
+            {result.failed.length > 0 ? `, ${result.failed.length} failed` : ""}.
           </p>
-        </div>
-
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-6 py-4 text-sm">
-          {!isLive ? (
-            <p className="text-[#922020]">Not connected to WordPress, so importing is unavailable.</p>
-          ) : result ? (
-            <>
-              <p role="status" className="font-bold text-brand-primary-dark">
-                {result.updated} product(s) updated
-                {result.failed.length > 0 ? `, ${result.failed.length} failed` : ""}.
-              </p>
-              <p className="text-xs text-brand-grey">
-                The previous values are in the undo file that was just downloaded.
-              </p>
-              {result.failed.length > 0 ? (
-                <ul className="text-xs text-[#922020]">
-                  {result.failed.map((f) => (
-                    <li key={f.sku}>
-                      <strong>{f.sku}</strong>: {f.error}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </>
-          ) : plan ? (
-            <>
-              <p className="font-bold text-brand-primary-dark">
-                {plan.changes.length} to update, {plan.unchanged} already correct, {skipped.length} skipped
-              </p>
-              {plan.changes.length > 0 ? (
-                <div className="max-h-[38vh] overflow-y-auto rounded-[5px] border border-[#dad5cc]">
-                  {plan.changes.slice(0, SHOWN).map((c) => (
-                    <div key={c.id} className="border-b border-[#eee9e2] px-3 py-2 text-xs last:border-0">
-                      <strong className="text-brand-primary-dark">{c.name}</strong>{" "}
-                      <span className="text-brand-grey">{c.sku}</span>
-                      {c.changes.map((x) => (
-                        <div key={x.field} className="mt-0.5">
-                          {FIELDS[x.field].label}:{" "}
-                          <span className="text-brand-grey line-through">{short(x.from, x.field)}</span>{" "}
-                          → <strong>{short(x.to, x.field)}</strong>
-                        </div>
-                      ))}
+          <p className="text-[15px] text-brand-grey">
+            Keep the file that was just downloaded. Uploading it puts the old values back.
+          </p>
+          {result.failed.length > 0 ? (
+            <ul className="text-[15px] text-brand-outlet">
+              {result.failed.map((f) => (
+                <li key={f.sku}>
+                  <strong>{f.sku}</strong>: {f.error}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : plan ? (
+        <>
+          <p className="font-bold text-brand-primary-dark">
+            {plan.changes.length} to update, {plan.unchanged} already correct, {skipped.length} skipped
+          </p>
+          {plan.changes.length > 0 ? (
+            <div className="max-h-[38vh] overflow-y-auto rounded-sm border border-brand-line">
+              {plan.changes.slice(0, SHOWN).map((c) => (
+                <div key={c.id} className="border-b border-brand-line px-3 py-2 text-[15px] last:border-0">
+                  <strong className="text-brand-primary-dark">{c.name}</strong>{" "}
+                  <span className="text-brand-grey">{c.sku}</span>
+                  {c.changes.map((x) => (
+                    <div key={x.field} className="mt-0.5">
+                      {FIELDS[x.field].label}:{" "}
+                      <span className="text-brand-grey line-through">{short(x.from, x.field)}</span>{" "}
+                      → <strong>{short(x.to, x.field)}</strong>
                     </div>
                   ))}
-                  {plan.changes.length > SHOWN ? (
-                    <p className="px-3 py-2 text-xs text-brand-grey">
-                      And {plan.changes.length - SHOWN} more. The full list is in the changes file.
-                    </p>
-                  ) : null}
                 </div>
+              ))}
+              {plan.changes.length > SHOWN ? (
+                <p className="px-3 py-2 text-[15px] text-brand-grey">
+                  And {plan.changes.length - SHOWN} more. The full list is in the changes file.
+                </p>
               ) : null}
-              <div className="flex flex-wrap gap-4 text-xs">
-                {plan.changes.length > 0 ? (
-                  <button
-                    type="button"
-                    className="text-brand-primary underline"
-                    onClick={() =>
-                      download(
-                        "abbeygate-import-changes.csv",
-                        toCsv([
-                          ["Row", "SKU", "Product", "Field", "Now", "After"],
-                          ...plan.changes.flatMap((c) =>
-                            c.changes.map((x) => [c.row, c.sku, c.name, FIELDS[x.field].label, x.from, x.to]),
-                          ),
-                        ]),
-                      )
-                    }
-                  >
-                    Download all changes
-                  </button>
-                ) : null}
-                {skipped.length > 0 ? (
-                  <button
-                    type="button"
-                    className="text-brand-primary underline"
-                    onClick={() =>
-                      download(
-                        "abbeygate-import-skipped.csv",
-                        toCsv([
-                          ["Row", "SKU", "Product", "Reason"],
-                          ...skipped.map((s) => [s.row, s.sku, s.name, s.reason]),
-                        ]),
-                      )
-                    }
-                  >
-                    Download skipped rows
-                  </button>
-                ) : null}
-              </div>
-              {skipped.length > 0 ? (
-                <details className="text-xs">
-                  <summary className="cursor-pointer font-bold text-brand-primary-dark">
-                    Skipped rows ({skipped.length})
-                  </summary>
-                  <ul className="mt-1 max-h-40 overflow-y-auto">
-                    {skipped.map((s) => (
-                      <li key={s.row}>
-                        Row {s.row} · <strong>{s.sku || "no SKU"}</strong> {s.name}: {s.reason}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <fieldset className="grid gap-2 sm:grid-cols-2">
-                <legend className="mb-1 text-xs font-bold text-brand-primary-dark">What should this update?</legend>
-                {MODES.map((m) => (
-                  <label
-                    key={m.id}
-                    className={`cursor-pointer rounded-[5px] border p-3 ${
-                      mode === m.id ? "border-brand-primary bg-brand-tint" : "border-[#d4cfc7]"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="import-mode"
-                      className="mr-2"
-                      checked={mode === m.id}
-                      onChange={() => {
-                        setMode(m.id);
-                        setExcluded([]);
-                      }}
-                    />
-                    <strong className="text-brand-primary-dark">{m.title}</strong>
-                    <span className="mt-1 block text-xs text-brand-grey">{m.text}</span>
-                  </label>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-4 text-[15px]">
+            {plan.changes.length > 0 ? (
+              <button
+                type="button"
+                className="text-brand-primary underline"
+                onClick={() =>
+                  download(
+                    "abbeygate-import-changes.csv",
+                    toCsv([
+                      ["Row", "SKU", "Product", "Field", "Now", "After"],
+                      ...plan.changes.flatMap((c) =>
+                        c.changes.map((x) => [c.row, c.sku, c.name, FIELDS[x.field].label, x.from, x.to]),
+                      ),
+                    ]),
+                  )
+                }
+              >
+                Download all changes
+              </button>
+            ) : null}
+            {skipped.length > 0 ? (
+              <button
+                type="button"
+                className="text-brand-primary underline"
+                onClick={() =>
+                  download(
+                    "abbeygate-import-skipped.csv",
+                    toCsv([
+                      ["Row", "SKU", "Product", "Reason"],
+                      ...skipped.map((s) => [s.row, s.sku, s.name, s.reason]),
+                    ]),
+                  )
+                }
+              >
+                Download skipped rows
+              </button>
+            ) : null}
+          </div>
+          {skipped.length > 0 ? (
+            <details className="text-[15px]">
+              <summary className="cursor-pointer font-bold text-brand-primary-dark">
+                Skipped rows ({skipped.length})
+              </summary>
+              <ul className="mt-1 max-h-40 overflow-y-auto">
+                {skipped.map((s) => (
+                  <li key={s.row}>
+                    Row {s.row} · <strong>{s.sku || "no SKU"}</strong> {s.name}: {s.reason}
+                  </li>
                 ))}
-              </fieldset>
-              <label className="block cursor-pointer">
-                <div className="grid h-20 place-items-center rounded-[5px] border-2 border-dashed border-[#c8c1b6] bg-brand-cream text-xs font-bold text-brand-primary">
-                  {fileName || "Choose .csv file"}
-                </div>
+              </ul>
+            </details>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <p className="text-brand-grey">
+            Save the sheet as “CSV UTF-8” first. Products are matched by SKU, blank cells are ignored, and new products are
+            never created.
+          </p>
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className="mb-1 text-[15px] font-bold text-brand-primary-dark">What should this update?</legend>
+            {MODES.map((m) => (
+              <label
+                key={m.id}
+                className={`cursor-pointer rounded-sm border p-3 ${
+                  mode === m.id ? "border-brand-primary bg-brand-tint" : "border-brand-line"
+                }`}
+              >
                 <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="sr-only"
-                  onChange={(e) => {
-                    void chooseFile(e.target.files?.[0]);
-                    e.target.value = "";
+                  type="radio"
+                  name="import-mode"
+                  className="mr-2"
+                  checked={mode === m.id}
+                  onChange={() => {
+                    setMode(m.id);
+                    setExcluded([]);
                   }}
                 />
+                <strong className="text-brand-primary-dark">{m.title}</strong>
+                <span className="mt-1 block text-[15px] text-brand-grey">{m.text}</span>
               </label>
-              {parsed ? (
-                <div className="text-xs">
-                  <div className="mb-1 font-bold text-brand-primary-dark">
-                    {parsed.rows.length} usable row(s). Columns to update:
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1">
-                    {parsed.fields.map((f) => (
-                      <label key={f} className="inline-flex items-center gap-1.5">
-                        <input
-                          type="checkbox"
-                          checked={!excluded.includes(f)}
-                          onChange={() =>
-                            setExcluded((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]))
-                          }
-                        />
-                        {FIELDS[f].label}
-                      </label>
-                    ))}
-                  </div>
-                  {parsed.ignoredColumns.length > 0 ? (
-                    <details className="mt-2 text-brand-grey">
-                      <summary className="cursor-pointer">
-                        {parsed.ignoredColumns.length} other column(s) will not be imported
-                      </summary>
-                      {parsed.ignoredColumns.join(", ")}
-                    </details>
-                  ) : null}
-                </div>
+            ))}
+          </fieldset>
+          <label className="block cursor-pointer">
+            <div className="grid h-20 place-items-center rounded-sm border-2 border-dashed border-brand-field bg-brand-cream text-[15px] font-bold text-brand-primary">
+              {fileName || "Choose your CSV file"}
+            </div>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="sr-only"
+              onChange={(e) => {
+                void chooseFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {parsed ? (
+            <div className="text-[15px]">
+              <div className="mb-1 font-bold text-brand-primary-dark">
+                {parsed.rows.length} rows found. Update these columns:
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {parsed.fields.map((f) => (
+                  <label key={f} className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={!excluded.includes(f)}
+                      onChange={() =>
+                        setExcluded((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]))
+                      }
+                    />
+                    {FIELDS[f].label}
+                  </label>
+                ))}
+              </div>
+              {parsed.ignoredColumns.length > 0 ? (
+                <details className="mt-2 text-brand-grey">
+                  <summary className="cursor-pointer">
+                    {parsed.ignoredColumns.length} other columns will not be used
+                  </summary>
+                  {parsed.ignoredColumns.join(", ")}
+                </details>
               ) : null}
-            </>
-          )}
-          {parseError || error ? (
-            <p role="alert" className="text-xs font-bold text-[#922020]">
-              {parseError || error}
-            </p>
+            </div>
           ) : null}
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-[#dad5cc] px-6 py-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={result ? closeResult : plan ? () => setPlan(null) : onClose}
-            className={`${buttonClass} border border-[#d4cfc7] text-brand-primary-dark`}
-          >
-            {result ? "Close" : plan ? "Back" : "Cancel"}
-          </button>
-          {isLive && !result ? (
-            plan ? (
-              <button
-                type="button"
-                disabled={busy || plan.changes.length === 0}
-                onClick={() => void apply()}
-                className={`${buttonClass} bg-brand-primary text-white`}
-              >
-                {progress !== null
-                  ? `Updating ${progress} of ${plan.changes.length}…`
-                  : `Update ${plan.changes.length} product(s)`}
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={busy || !parsed || parsed.rows.length === 0 || fields.length === 0}
-                onClick={() => void preview()}
-                className={`${buttonClass} bg-brand-primary text-white`}
-              >
-                {busy ? "Checking…" : "Preview changes"}
-              </button>
-            )
-          ) : null}
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+      <ErrorText>{parseError || error}</ErrorText>
+    </Dialog>
   );
 }

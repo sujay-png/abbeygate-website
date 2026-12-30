@@ -1,699 +1,303 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import {
-  Pencil,
-  FileText,
-  Check,
-  Copy,
-  Trash2,
-  RotateCcw,
-  Upload,
-  Download,
-  LayoutGrid,
-  List,
-} from "lucide-react";
-import { useAdminStore } from "@/context/AdminStoreContext";
-import { formatGBP, getStockMeta } from "@/data/seed";
-import { ImportModal } from "@/features/inventory/ImportModal";
-import { toCsv } from "@/lib/import/product-import";
-import { Badge, Card } from "@/components/ui/Primitives";
+import { Download, RotateCcw } from "lucide-react";
+import { Badge, Button, Card, Empty, SearchBox, Tabs, inputClass } from "@/components/ui";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
+import { useAdminStore } from "@/context/AdminStoreContext";
+import { StockInput } from "@/features/inventory/StockInput";
+import { useCollections } from "@/features/inventory/useCollections";
+import { api } from "@/lib/api-client";
+import { categoryTree, pickableCategories } from "@/lib/categories";
+import { type CollectionKey } from "@/lib/collections";
+import { formatGBP, getStockMeta } from "@/lib/format";
+import { toCsv } from "@/lib/import/product-import";
 import type { Product } from "@/types/admin";
 
-type ProdTab = "all" | "draft" | "publish" | "low" | "out" | "trash";
-type ViewMode = "details" | "grid";
+export type ProductTab = "all" | "publish" | "draft" | "outlet" | "bestSellers" | "low" | "out" | "trash";
+
+const COLLECTION_BUTTONS: Array<{ key: CollectionKey; label: string; on: string }> = [
+  { key: "outlet", label: "Outlet", on: "border-brand-outlet bg-brand-outlet text-white" },
+  { key: "bestSellers", label: "Best Seller", on: "border-brand-gold bg-brand-gold text-brand-primary-dark" },
+];
+
+const ROW_COLUMNS = "gap-x-4 xl:grid-cols-[auto_minmax(0,1fr)_90px_160px_210px_80px]";
 
 export function ManageProductsView({
+  tab,
+  onTabChange,
   onEditProduct,
 }: {
+  tab: ProductTab;
+  onTabChange: (tab: ProductTab) => void;
   onEditProduct: (product: Product) => void;
 }) {
-  const { state, setState, isLive, notify, confirmAction } = useAdminStore();
-
-  const [tab, setTab] = useState<ProdTab>("all");
-  const [viewMode, setViewMode] = useState<ViewMode>("details");
+  const { state, putProduct, notify, confirmAction } = useAdminStore();
+  const collections = useCollections();
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState("");
-  const [brandFilter, setBrandFilter] = useState("");
+  const [category, setCategory] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
 
-  const [importOpen, setImportOpen] = useState(false);
+  const outletId = collections.idOf("outlet");
+  const bestId = collections.idOf("bestSellers");
 
-  const nonTrash = state.products.filter((p) => p.status !== "trash");
+  const byTab = useMemo(() => {
+    const live = state.products.filter((p) => p.status !== "trash");
+    const inCategory = (id?: number) => live.filter((p) => id !== undefined && p.categoryIds.includes(id));
+    return {
+      all: live,
+      publish: live.filter((p) => p.status === "publish"),
+      draft: live.filter((p) => p.status === "draft"),
+      outlet: inCategory(outletId),
+      bestSellers: inCategory(bestId),
+      low: live.filter((p) => getStockMeta(p).key === "low"),
+      out: live.filter((p) => getStockMeta(p).key === "out"),
+      trash: state.products.filter((p) => p.status === "trash"),
+    } satisfies Record<ProductTab, Product[]>;
+  }, [state.products, outletId, bestId]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return state.products.filter((p) => {
-      if (tab === "all" && p.status === "trash") return false;
-      if (tab === "publish" && p.status !== "publish") return false;
-      if (tab === "draft" && p.status !== "draft") return false;
-      if (tab === "trash" && p.status !== "trash") return false;
-      if (tab === "low" && (p.status === "trash" || getStockMeta(p).key !== "low"))
-        return false;
-      if (tab === "out" && (p.status === "trash" || getStockMeta(p).key !== "out"))
-        return false;
-      if (catFilter && p.category !== catFilter) return false;
-      if (brandFilter && p.brand !== brandFilter) return false;
-      if (q && !`${p.name} ${p.sku} ${p.category} ${p.brand}`.toLowerCase().includes(q))
-        return false;
-      return true;
-    });
-  }, [state.products, tab, search, catFilter, brandFilter]);
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = byTab[tab].filter(
+    (p) =>
+      (!category || p.categoryIds.includes(Number(category))) &&
+      words.every((w) => `${p.name} ${p.sku}`.toLowerCase().includes(w)),
+  );
+  const pager = usePagination(filtered);
+  const picked = filtered.filter((p) => selected.includes(p.id));
+  const pageIds = pager.pageItems.map((p) => p.id);
+  const pagePicked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
 
-  const {
-    page,
-    setPage,
-    pageSize,
-    setPageSize,
-    totalItems,
-    pageItems,
-  } = usePagination(filtered, 12);
-
-  const stepStock = (p: Product, delta: number) => {
-    const nextQty = Math.max(0, (p.stockQty ?? 0) + delta);
-    if (nextQty === p.stockQty) return;
+  const restore = (p: Product) =>
     confirmAction({
-      title: "Update Stock?",
-      message: `Change stock for "${p.name}" from ${p.stockQty ?? "not tracked"} to ${nextQty}?`,
-      confirmLabel: "Update",
-      onConfirm: async () => {
-        if (isLive) {
-          const res = await fetch(`/api/products/${p.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ stockQty: nextQty }),
-          });
-          if (!res.ok) throw new Error("Failed to update stock.");
-        }
-        setState((prev) => ({
-          ...prev,
-          products: prev.products.map((x) =>
-            x.id === p.id ? { ...x, stockQty: nextQty } : x,
-          ),
-        }));
-        notify(`Stock updated to ${nextQty}.`);
-      },
-    });
-  };
-
-  const toggleStatus = (p: Product) => {
-    const nextStatus = p.status === "publish" ? "draft" : "publish";
-    confirmAction({
-      title: nextStatus === "draft" ? "Move to Draft?" : "Publish Product?",
-      message: `Change status of "${p.name}" to ${nextStatus === "draft" ? "Draft" : "Live"}?`,
-      confirmLabel: nextStatus === "draft" ? "Draft" : "Publish",
-      onConfirm: async () => {
-        if (isLive) {
-          const res = await fetch(`/api/products/${p.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: nextStatus }),
-          });
-          if (!res.ok) throw new Error("Failed to update.");
-        }
-        setState((prev) => ({
-          ...prev,
-          products: prev.products.map((x) =>
-            x.id === p.id ? { ...x, status: nextStatus } : x,
-          ),
-        }));
-        notify("Status updated.");
-      },
-    });
-  };
-
-  const duplicateProduct = (p: Product) => {
-    confirmAction({
-      title: "Duplicate Product?",
-      message: `Create a draft copy of "${p.name}"?`,
-      confirmLabel: "Duplicate",
-      onConfirm: async () => {
-        let newId = Math.max(6700, ...state.products.map((x) => x.id)) + 1;
-        const copyName = `${p.name} (Copy)`;
-        if (isLive) {
-          const res = await fetch("/api/products", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: copyName,
-              sku: "",
-              price: p.price,
-              stockQty: p.stockQty,
-              lowStockAt: p.lowStockAt,
-              status: "draft",
-              description: p.description,
-            }),
-          });
-          if (!res.ok) throw new Error("Failed to duplicate.");
-          const json = (await res.json()) as { id?: number };
-          if (json.id) newId = json.id;
-        }
-        setState((prev) => ({
-          ...prev,
-          products: [
-            {
-              ...JSON.parse(JSON.stringify(p)),
-              id: newId,
-              name: copyName,
-              status: "draft",
-            },
-            ...prev.products,
-          ],
-        }));
-        notify("Copied as Draft.");
-      },
-    });
-  };
-
-  const moveToBin = (p: Product) => {
-    confirmAction({
-      title: "Move to Bin?",
-      message: `Move "${p.name}" to the Bin?`,
-      confirmLabel: "Move to Bin",
-      tone: "danger",
-      onConfirm: async () => {
-        if (isLive) {
-          const res = await fetch(`/api/products/${p.id}`, { method: "DELETE" });
-          if (!res.ok) throw new Error("Failed to move.");
-        }
-        setState((prev) => ({
-          ...prev,
-          products: prev.products.map((x) =>
-            x.id === p.id ? { ...x, status: "trash" } : x,
-          ),
-        }));
-        notify("Moved to Bin.");
-      },
-    });
-  };
-
-  const restoreProduct = (p: Product) => {
-    confirmAction({
-      title: "Restore Product?",
-      message: `Restore "${p.name}" as a Draft?`,
+      title: "Restore this product?",
+      message: `“${p.name}” will come back as a draft, so customers will not see it until you publish it.`,
       confirmLabel: "Restore",
       onConfirm: async () => {
-        if (isLive) {
-          const res = await fetch(`/api/products/${p.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "draft" }),
-          });
-          if (!res.ok) throw new Error("Failed to restore.");
-        }
-        setState((prev) => ({
-          ...prev,
-          products: prev.products.map((x) =>
-            x.id === p.id ? { ...x, status: "draft" } : x,
-          ),
-        }));
-        notify("Restored as Draft.");
+        putProduct(await api<Product>(`/api/products/${p.id}`, "PUT", { status: "draft" }));
+        notify("Product restored to Drafts.");
       },
     });
-  };
-
-  const deleteForever = (p: Product) => {
-    confirmAction({
-      title: "Delete Permanently?",
-      message: `Permanently delete "${p.name}"?`,
-      confirmLabel: "Delete",
-      tone: "danger",
-      onConfirm: async () => {
-        if (isLive) {
-          const res = await fetch(`/api/products/${p.id}?force=true`, {
-            method: "DELETE",
-          });
-          if (!res.ok) throw new Error("Failed to delete.");
-        }
-        setState((prev) => ({
-          ...prev,
-          products: prev.products.filter((x) => x.id !== p.id),
-        }));
-        notify("Deleted.");
-      },
-    });
-  };
 
   const exportCsv = () => {
+    const paths = new Map(categoryTree(state.categories).map((c) => [c.id, c.path]));
     const csv = toCsv([
-      ["Name", "SKU", "Price", "Stock", "Category", "Brand", "Status"],
-      ...filtered.map((p) => [p.name, p.sku, p.price, p.stockQty ?? "", p.category, p.brand, p.status]),
+      ["SKU", "Name", "RRP", "Current Stock", "Low Stock Level", "Categories", "Status"],
+      ...filtered.map((p) => [
+        p.sku,
+        p.name,
+        p.price.toFixed(2),
+        p.stockQty ?? "",
+        p.lowStockAt,
+        p.categoryIds.map((id) => paths.get(id)).filter(Boolean).join(", "),
+        p.status === "publish" ? "Live" : p.status === "draft" ? "Draft" : "Bin",
+      ]),
     ]);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     a.download = "abbeygate-products.csv";
     a.click();
-    notify("Exported CSV.");
+    URL.revokeObjectURL(a.href);
+    notify(`Downloaded ${filtered.length} products.`);
   };
 
-  const tabs: Array<{ id: ProdTab; label: string; count: number }> = [
-    { id: "all", label: "All Products", count: nonTrash.length },
-    {
-      id: "draft",
-      label: "Drafts",
-      count: state.products.filter((p) => p.status === "draft").length,
-    },
-    {
-      id: "publish",
-      label: "Live",
-      count: state.products.filter((p) => p.status === "publish").length,
-    },
-    {
-      id: "low",
-      label: "Low Stock",
-      count: nonTrash.filter((p) => getStockMeta(p).key === "low").length,
-    },
-    {
-      id: "out",
-      label: "Out of Stock",
-      count: nonTrash.filter((p) => getStockMeta(p).key === "out").length,
-    },
-    {
-      id: "trash",
-      label: "Bin",
-      count: state.products.filter((p) => p.status === "trash").length,
-    },
-  ];
-
-  const renderActions = (p: Product, compact = false) =>
-    p.status === "trash" ? (
-      <>
-        <button
-          type="button"
-          onClick={() => restoreProduct(p)}
-          className="inline-flex items-center gap-1 rounded-[5px] border border-[#d4cfc7] bg-white px-2.5 py-1.5 text-xs font-bold text-brand-primary-dark hover:bg-brand-tint"
-        >
-          <RotateCcw size={13} /> Restore
-        </button>
-        <button
-          type="button"
-          onClick={() => deleteForever(p)}
-          title="Delete permanently"
-          className="rounded-[5px] border border-[#ecc2c2] bg-white p-1.5 text-[#922020] hover:bg-[#fdf0f0]"
-        >
-          <Trash2 size={14} />
-        </button>
-      </>
-    ) : (
-      <>
-        <button
-          type="button"
-          onClick={() => onEditProduct(p)}
-          className={`inline-flex items-center justify-center gap-1 rounded-[5px] border border-[#d4cfc7] bg-white px-2.5 py-1.5 text-xs font-bold text-brand-primary-dark hover:border-brand-primary hover:bg-brand-cream ${
-            compact ? "flex-1" : ""
-          }`}
-        >
-          <Pencil size={12} /> Edit
-        </button>
-        <button
-          type="button"
-          onClick={() => toggleStatus(p)}
-          className={`inline-flex items-center justify-center gap-1 rounded-[5px] border border-[#d4cfc7] bg-white px-2.5 py-1.5 text-xs font-bold text-brand-primary-dark hover:border-brand-accent hover:bg-brand-tint ${
-            compact ? "flex-1" : ""
-          }`}
-        >
-          {p.status === "publish" ? (
-            <>
-              <FileText size={12} /> Draft
-            </>
-          ) : (
-            <>
-              <Check size={12} /> Live
-            </>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => duplicateProduct(p)}
-          title="Duplicate"
-          className="rounded-[5px] border border-[#d4cfc7] bg-white p-1.5 text-brand-primary-dark hover:bg-brand-tint"
-        >
-          <Copy size={13} />
-        </button>
-        <button
-          type="button"
-          onClick={() => moveToBin(p)}
-          title="Move to Bin"
-          className="rounded-[5px] border border-[#ecc2c2] bg-white p-1.5 text-[#922020] hover:bg-[#fdf0f0]"
-        >
-          <Trash2 size={13} />
-        </button>
-      </>
-    );
+  const reset = () => {
+    pager.setPage(1);
+    setSelected([]);
+  };
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Crisp Tab Strip */}
-      <div className="inline-flex w-fit flex-wrap gap-1 rounded-[6px] border border-[#dad5cc] bg-white p-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {
-              setTab(t.id);
-              setPage(1);
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 text-[12.5px] transition ${
-              tab === t.id
-                ? "bg-brand-primary font-bold text-white"
-                : "text-brand-grey hover:bg-brand-cream hover:text-brand-primary-dark"
-            }`}
-          >
-            <span>{t.label}</span>
-            <span
-              className={`rounded-[3px] px-1.5 text-[10.5px] font-bold ${
-                tab === t.id
-                  ? "bg-white/20 text-white"
-                  : "bg-brand-cream text-brand-primary-dark"
-              }`}
-            >
-              {t.count}
-            </span>
-          </button>
-        ))}
+    <Card>
+      <Tabs
+        label="Show products"
+        value={tab}
+        onChange={(id) => {
+          onTabChange(id);
+          reset();
+        }}
+        tabs={[
+          { id: "all", label: "All", count: byTab.all.length },
+          { id: "publish", label: "Live", count: byTab.publish.length },
+          { id: "draft", label: "Drafts", count: byTab.draft.length },
+          { id: "outlet", label: "Outlet", count: byTab.outlet.length },
+          { id: "bestSellers", label: "Best Sellers", count: byTab.bestSellers.length },
+          { id: "low", label: "Low stock", count: byTab.low.length },
+          { id: "out", label: "Out of stock", count: byTab.out.length },
+          { id: "trash", label: "Bin", count: byTab.trash.length },
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center gap-3 border-b border-brand-line px-5 py-4">
+        <SearchBox
+          label="Search name or SKU"
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            reset();
+          }}
+        />
+        <select
+          aria-label="Category"
+          value={category}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            reset();
+          }}
+          className={`${inputClass} sm:w-60`}
+        >
+          <option value="">All categories</option>
+          {pickableCategories(state.categories).map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.path}
+            </option>
+          ))}
+        </select>
+        <Button className="sm:ml-auto" disabled={filtered.length === 0} onClick={exportCsv}>
+          <Download size={16} aria-hidden /> Download list
+        </Button>
       </div>
 
-      <Card className="overflow-hidden">
-        {/* Crisp Filter Toolbar + Grid / Details View Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dad5cc] bg-[#faf9f6] px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter by category"
-              value={catFilter}
-              onChange={(e) => {
-                setCatFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-[5px] border border-[#d4cfc7] bg-white px-2.5 text-sm outline-none focus:border-brand-primary"
-            >
-              <option value="">All categories</option>
-              {state.categories.map((c) => (
-                <option key={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter by brand"
-              value={brandFilter}
-              onChange={(e) => {
-                setBrandFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 rounded-[5px] border border-[#d4cfc7] bg-white px-2.5 text-sm outline-none focus:border-brand-primary"
-            >
-              <option value="">All brands</option>
-              {state.brands.map((b) => (
-                <option key={b.id}>{b.name}</option>
-              ))}
-            </select>
-
-            {/* Grid / Details Toggle right next to filters */}
-            <div
-              className="inline-flex h-9 overflow-hidden rounded-[5px] border border-[#d4cfc7] bg-white"
-              role="group"
-              aria-label="View mode"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode("details")}
-                title="Details view"
-                aria-pressed={viewMode === "details"}
-                className={`inline-flex items-center gap-1.5 px-2.5 text-xs font-bold transition ${
-                  viewMode === "details"
-                    ? "bg-brand-primary text-white"
-                    : "text-brand-grey hover:bg-brand-cream hover:text-brand-primary-dark"
-                }`}
-              >
-                <List size={14} />
-                <span className="hidden sm:inline">Details</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                title="Grid view"
-                aria-pressed={viewMode === "grid"}
-                className={`inline-flex items-center gap-1.5 border-l border-[#d4cfc7] px-2.5 text-xs font-bold transition ${
-                  viewMode === "grid"
-                    ? "bg-brand-primary text-white"
-                    : "text-brand-grey hover:bg-brand-cream hover:text-brand-primary-dark"
-                }`}
-              >
-                <LayoutGrid size={14} />
-                <span className="hidden sm:inline">Grid</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      {tab !== "trash" && filtered.length > 0 ? (
+        <div
+          className={`flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-brand-line px-5 py-2 ${picked.length > 0 ? "sticky top-16 z-10 bg-brand-tint lg:top-0" : ""}`}
+        >
+          <label className="flex min-h-10 items-center gap-3">
             <input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search name or SKU..."
-              className="h-9 min-w-[180px] rounded-[5px] border border-[#d4cfc7] bg-white px-3 text-sm outline-none focus:border-brand-primary"
+              type="checkbox"
+              checked={pagePicked}
+              onChange={() =>
+                setSelected((prev) =>
+                  pagePicked ? prev.filter((id) => !pageIds.includes(id)) : [...new Set([...prev, ...pageIds])],
+                )
+              }
+              className="size-[18px]"
             />
-            <button
-              type="button"
-              onClick={() => setImportOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-[#d4cfc7] bg-white px-3 text-xs font-bold text-brand-primary-dark hover:bg-brand-tint"
-            >
-              <Upload size={13} /> Import
-            </button>
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[5px] border border-[#d4cfc7] bg-white px-3 text-xs font-bold text-brand-primary-dark hover:bg-brand-tint"
-            >
-              <Download size={13} /> Export
-            </button>
-          </div>
+            <span className="pt-0.5">{picked.length > 0 ? `${picked.length} selected` : "Select all on this page"}</span>
+          </label>
+          {picked.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {COLLECTION_BUTTONS.map(({ key }) => {
+                const allIn = picked.every((p) => collections.isIn(p, key));
+                return (
+                  <Button key={key} onClick={() => collections.change(picked, key, !allIn, () => setSelected([]))}>
+                    {allIn ? "Remove from" : "Add to"} {key === "outlet" ? "Outlet" : "Best Sellers"}
+                  </Button>
+                );
+              })}
+              <Button variant="plain" onClick={() => setSelected([])}>
+                Clear
+              </Button>
+            </div>
+          ) : null}
         </div>
+      ) : null}
 
-        {/* DETAILS (TABLE) VIEW */}
-        {viewMode === "details" ? (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#dad5cc] bg-white text-left text-[11px] uppercase tracking-wider text-brand-grey">
-                  <th className="px-4 py-2.5">Product</th>
-                  <th className="px-4 py-2.5">Category</th>
-                  <th className="px-4 py-2.5">Stock</th>
-                  <th className="px-4 py-2.5">Price</th>
-                  <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#eee9e2]">
-                {pageItems.map((p) => {
-                  const st = getStockMeta(p);
-                  return (
-                    <tr key={p.id} className="hover:bg-brand-tint/40">
-                      <td className="px-4 py-3">
-                        <div className="flex min-w-[230px] items-center gap-3">
-                          <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[4px] border border-[#dad5cc] bg-brand-cream text-xs font-bold text-brand-primary">
-                            {p.image ? (
-                              /* eslint-disable-next-line @next/next/no-img-element */
-                              <img
-                                src={p.image}
-                                alt={p.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              p.name.slice(0, 2).toUpperCase()
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => onEditProduct(p)}
-                              className="text-left font-bold text-brand-primary-dark hover:text-brand-primary hover:underline"
-                            >
-                              {p.name}
-                            </button>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-brand-grey">
-                              <span>{p.sku || `#${p.id}`}</span>
-                              <Badge tone={st.tone}>{st.label}</Badge>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <strong className="text-brand-primary-dark">
-                          {p.category || "—"}
-                        </strong>
-                        {p.brand ? (
-                          <div className="text-xs text-brand-grey">{p.brand}</div>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="inline-flex items-center overflow-hidden rounded-[5px] border border-[#d4cfc7] bg-white">
-                          <button
-                            type="button"
-                            onClick={() => stepStock(p, -1)}
-                            className="h-7 w-7 bg-brand-cream font-bold text-brand-primary-dark hover:bg-brand-soft"
-                            aria-label="Decrease stock"
-                          >
-                            −
-                          </button>
-                          <span className="min-w-[34px] text-center text-[13px] font-bold">
-                            {p.stockQty ?? "—"}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => stepStock(p, 1)}
-                            className="h-7 w-7 bg-brand-cream font-bold text-brand-primary-dark hover:bg-brand-soft"
-                            aria-label="Increase stock"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 font-bold text-brand-primary-dark">
-                        {formatGBP(p.price)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          tone={
-                            p.status === "publish"
-                              ? "success"
-                              : p.status === "trash"
-                                ? "danger"
-                                : "warning"
-                          }
-                        >
-                          {p.status === "publish"
-                            ? "Live"
-                            : p.status === "trash"
-                              ? "Bin"
-                              : "Draft"}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {renderActions(p, false)}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          /* GRID VIEW */
-          <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {pageItems.map((p) => {
-              const st = getStockMeta(p);
-              return (
-                <article
-                  key={p.id}
-                  className="flex flex-col overflow-hidden rounded-[6px] border border-[#dad5cc] bg-white transition hover:border-brand-primary"
-                >
+      {filtered.length > 0 && tab !== "trash" ? (
+        <div
+          aria-hidden
+          className={`hidden border-b border-brand-line px-5 py-2.5 text-sm font-bold text-brand-grey xl:grid ${ROW_COLUMNS}`}
+        >
+          <span className="w-[18px]" />
+          <span>Product</span>
+          <span>RRP</span>
+          <span>Stock</span>
+          <span>Show in</span>
+        </div>
+      ) : null}
+      <ul className="divide-y divide-brand-line">
+        {pager.pageItems.map((p) => {
+          const stock = getStockMeta(p);
+          return (
+            <li
+              key={p.id}
+              className={`grid grid-cols-[auto_1fr] items-center gap-y-3 px-5 py-4 hover:bg-brand-page ${ROW_COLUMNS}`}
+            >
+              {p.status === "trash" ? (
+                <span className="w-0" />
+              ) : (
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${p.name}`}
+                  checked={selected.includes(p.id)}
+                  onChange={() =>
+                    setSelected((prev) => (prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id]))
+                  }
+                  className="size-[18px]"
+                />
+              )}
+              <div className="flex min-w-0 items-center gap-4">
+                {p.image ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={p.image} alt="" loading="lazy" className="size-14 shrink-0 rounded-sm bg-brand-page object-contain" />
+                ) : (
+                  <span className="grid size-14 shrink-0 place-items-center rounded-sm bg-brand-cream text-center text-xs text-brand-grey">
+                    No photo
+                  </span>
+                )}
+                <div className="min-w-0">
                   <button
                     type="button"
                     onClick={() => onEditProduct(p)}
-                    className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#eee9e2] bg-brand-cream text-left"
+                    className="text-left leading-snug font-bold text-brand-primary-dark underline-offset-4 hover:underline"
                   >
-                    {p.image ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={p.image}
-                        alt={p.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="grid h-full w-full place-items-center text-2xl font-bold text-brand-primary/35">
-                        {p.name.slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="absolute top-2 left-2 flex gap-1">
-                      <Badge
-                        tone={
-                          p.status === "publish"
-                            ? "success"
-                            : p.status === "trash"
-                              ? "danger"
-                              : "warning"
-                        }
-                      >
-                        {p.status === "publish"
-                          ? "Live"
-                          : p.status === "trash"
-                            ? "Bin"
-                            : "Draft"}
-                      </Badge>
-                    </div>
+                    {p.name}
                   </button>
-
-                  <div className="flex flex-1 flex-col gap-2 p-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onEditProduct(p)}
-                        className="line-clamp-2 text-left text-[13.5px] font-bold text-brand-primary-dark hover:text-brand-primary hover:underline"
-                      >
-                        {p.name}
-                      </button>
-                      <strong className="shrink-0 text-[14px] text-brand-primary">
-                        {formatGBP(p.price)}
-                      </strong>
-                    </div>
-
-                    <div className="text-[11.5px] text-brand-grey">
-                      {p.sku || `#${p.id}`} · {p.category || "Uncategorized"}
-                    </div>
-
-                    <div className="mt-auto flex items-center justify-between pt-2">
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                      <div className="inline-flex items-center overflow-hidden rounded-[5px] border border-[#d4cfc7] bg-white">
-                        <button
-                          type="button"
-                          onClick={() => stepStock(p, -1)}
-                          className="h-6 w-6 bg-brand-cream text-xs font-bold text-brand-primary-dark hover:bg-brand-soft"
-                        >
-                          −
-                        </button>
-                        <span className="min-w-[28px] text-center text-xs font-bold">
-                          {p.stockQty ?? "—"}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => stepStock(p, 1)}
-                          className="h-6 w-6 bg-brand-cream text-xs font-bold text-brand-primary-dark hover:bg-brand-soft"
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 border-t border-[#eee9e2] pt-2.5">
-                      {renderActions(p, true)}
-                    </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-brand-grey">
+                    <span>{p.sku || "No SKU"}</span>
+                    {p.status === "draft" ? <Badge>Draft</Badge> : null}
+                    {stock.key === "low" || stock.key === "out" ? <Badge tone={stock.tone}>{stock.label}</Badge> : null}
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                </div>
+              </div>
+              <span className="font-bold tabular-nums max-xl:col-start-2">{formatGBP(p.price)}</span>
+              {p.status === "trash" ? (
+                <div className="col-start-2 xl:col-span-3 xl:col-start-auto xl:justify-self-end">
+                  <Button onClick={() => restore(p)}>
+                    <RotateCcw size={16} aria-hidden /> Restore
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 max-xl:col-start-2">
+                    <span className="text-sm text-brand-grey xl:sr-only">Stock</span>
+                    <StockInput product={p} />
+                  </div>
+                  <div className="flex gap-2 max-xl:col-start-2">
+                    {COLLECTION_BUTTONS.map(({ key, label, on }) => {
+                      const active = collections.isIn(p, key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={active}
+                          title={active ? `Remove from ${label}` : `Add to ${label}`}
+                          onClick={() => collections.change([p], key, !active)}
+                          className={`min-h-10 rounded-sm border px-3 pt-0.5 text-[15px] whitespace-nowrap transition-colors ${
+                            active
+                              ? `font-bold ${on}`
+                              : "border-dashed border-brand-field text-brand-grey hover:border-brand-primary hover:text-brand-primary-dark"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <Button className="max-xl:col-start-2 max-xl:justify-self-start" onClick={() => onEditProduct(p)}>
+                    Edit
+                  </Button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
-        {filtered.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-brand-grey">
-            No products found.
-          </div>
-        ) : (
-          <Pagination
-            page={page}
-            pageSize={pageSize}
-            totalItems={totalItems}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-            pageSizeOptions={[12, 24, 48]}
-          />
-        )}
-      </Card>
-
-      {importOpen ? <ImportModal onClose={() => setImportOpen(false)} /> : null}
-    </div>
+      {filtered.length === 0 ? (
+        <Empty>
+          {words.length > 0 || category ? "No products match your search." : "No products here."}
+        </Empty>
+      ) : null}
+      <Pagination pager={pager} noun="products" />
+    </Card>
   );
 }

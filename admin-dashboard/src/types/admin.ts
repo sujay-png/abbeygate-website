@@ -4,111 +4,66 @@ export interface Product {
   id: number;
   name: string;
   sku: string;
+  /** RRP. Quantity-break prices are separate and only change through the import. */
   price: number;
   /** null when WooCommerce is not tracking stock for this product. */
   stockQty: number | null;
   lowStockAt: number;
-  category: string;
-  brand: string;
-  tags: string[];
+  categoryIds: number[];
   attributes: Record<string, string[]>;
   status: ProductStatus;
   description: string;
+  /** True when the short description has formatting that a plain text box would lose. */
+  descriptionLocked: boolean;
   image: string;
 }
 
 export interface Category {
-  id: string;
+  id: number;
   name: string;
   slug: string;
-  parent: string;
-  image: string;
-}
-
-export interface Brand {
-  id: string;
-  name: string;
-  slug: string;
-  image: string;
+  parentId: number;
+  count: number;
 }
 
 export interface AttributeGroup {
-  id: string;
+  id: number;
   name: string;
-  slug: string;
   terms: string[];
 }
-
-export interface TagItem {
-  id: string;
-  name: string;
-  slug: string;
-}
-
-export type OrderStatus = string;
 
 export interface OrderStatusOption {
   slug: string;
   name: string;
-  total?: number;
 }
 
 export interface Order {
   id: string;
-  wpId?: number;
+  wpId: number;
   customer: string;
   email: string;
   date: string;
   items: number;
   total: number;
-  status: OrderStatus;
+  status: string;
+  trackingId: string;
   carrier: string;
   trackingNumber: string;
+  trackingLink: string;
   shippedDate: string;
 }
-
-export type CouponType = "percent" | "fixed";
-export type CouponAssignType = "all" | "category" | "customer";
 
 export interface Coupon {
   id: string;
   code: string;
-  type: CouponType;
+  type: "percent" | "fixed";
   value: number;
   minSpend: number;
-  assignType: CouponAssignType;
-  assignTarget: string;
+  /** 0 means unlimited. */
   usageLimit: number;
   usedCount: number;
   expiry: string;
-  active: boolean;
-}
-
-export type EnquiryStatus = "new" | "in-progress" | "replied";
-
-export interface Enquiry {
-  id: string;
-  name: string;
-  company: string;
-  email: string;
-  topic: string;
-  qty: number | null;
-  status: EnquiryStatus;
-  date: string;
-  notes: string;
-}
-
-export type TicketPriority = "High" | "Normal" | "Low";
-export type TicketStatus = "open" | "resolved";
-
-export interface SupportTicket {
-  id: string;
-  subject: string;
-  customer: string;
-  priority: TicketPriority;
-  status: TicketStatus;
-  date: string;
-  note: string;
+  state: "active" | "ended" | "used-up";
 }
 
 export interface WpPost {
@@ -117,46 +72,22 @@ export interface WpPost {
   slug: string;
   excerpt: string;
   content: string;
-  status: "publish" | "draft" | "trash";
+  contentLocked: boolean;
+  status: "publish" | "draft";
   date: string;
-  author: string;
-  featuredImage: string;
-  categoryIds: number[];
-  tagIds: number[];
-}
-
-export interface WpPostTerm {
-  id: number;
-  name: string;
-  slug: string;
-  description: string;
-  count: number;
+  image: string;
 }
 
 export interface AdminState {
   products: Product[];
   categories: Category[];
-  brands: Brand[];
   attributes: AttributeGroup[];
-  tags: TagItem[];
   orders: Order[];
+  orderStatuses: OrderStatusOption[];
   coupons: Coupon[];
-  enquiries: Enquiry[];
-  tickets: SupportTicket[];
   posts: WpPost[];
-  postCategories: WpPostTerm[];
-  postTags: WpPostTerm[];
+  /** False when photo upload and post editing are not available on this server. */
+  canEditMedia: boolean;
 }
 
-export type AdminView =
-  | "overview"
-  | "inventory"
-  | "catalog"
-  | "orders"
-  | "posts"
-  | "coupons"
-  | "enquiries"
-  | "tickets";
-
-export type InventoryTab = "list" | "form" | "organise";
-export type OrganiseTab = "categories" | "brands" | "attributes" | "tags";
+export type AdminView = "overview" | "inventory" | "orders" | "coupons" | "catalog" | "posts";

@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-
-const inputClass =
-  "h-10 rounded-[8px] border border-brand-primary-dark/20 px-3 text-sm font-normal outline-none focus:border-brand-accent";
+import { Button, ErrorText, Field, inputClass } from "@/components/ui";
 
 export default function LoginPage() {
   const [error, setError] = useState("");
@@ -35,38 +33,28 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="grid min-h-screen place-items-center p-4">
+    <main className="grid min-h-dvh place-items-center bg-brand-soft p-4">
       <form
         method="post"
         onSubmit={(e) => void signIn(e)}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-[6px] border border-[#dad5cc] bg-white p-7"
+        className="flex w-full max-w-md flex-col gap-5 rounded-sm bg-white px-7 py-9 sm:px-10"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/logo/abbeygate-business-logo.png" alt="Abbeygate Business" className="mx-auto max-h-10" />
+        <img src="/images/logo/abbeygate-business-logo.png" alt="Abbeygate Business" className="mb-2 h-14 w-auto self-center" />
         <div>
-          <h1 className="text-lg font-bold text-brand-primary-dark">Sign in</h1>
-          <p className="text-xs text-brand-grey">Use your WordPress username and password.</p>
+          <h1 className="text-2xl">Sign in</h1>
+          <p className="mt-1 text-brand-grey">Use your usual WordPress username and password.</p>
         </div>
-        <label className="flex flex-col gap-1 text-xs font-bold text-brand-primary-dark">
-          Username or email
+        <Field label="Username or email">
           <input name="username" autoComplete="username" required className={inputClass} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-bold text-brand-primary-dark">
-          Password
+        </Field>
+        <Field label="Password">
           <input name="password" type="password" autoComplete="current-password" required className={inputClass} />
-        </label>
-        {error ? (
-          <p role="alert" className="text-xs font-bold text-[#922020]">
-            {error}
-          </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={busy}
-          className="h-10 rounded-[5px] bg-brand-primary text-sm font-bold text-white hover:bg-brand-primary-dark disabled:opacity-60"
-        >
+        </Field>
+        <ErrorText>{error}</ErrorText>
+        <Button type="submit" variant="primary" disabled={busy} className="min-h-12">
           {busy ? "Signing in…" : "Sign in"}
-        </button>
+        </Button>
       </form>
     </main>
   );

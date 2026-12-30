@@ -1,381 +1,171 @@
 "use client";
 
 import React, { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Button, Card, Dialog, ErrorText, Field, Tabs, inputClass } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import { slugify } from "@/data/seed";
-import { Card } from "@/components/ui/Primitives";
-import { Pagination, usePagination } from "@/components/ui/Pagination";
-import type { OrganiseTab } from "@/types/admin";
+import { api, messageOf } from "@/lib/api-client";
+import { categoryTree } from "@/lib/categories";
+import type { AttributeGroup, Category } from "@/types/admin";
 
-function readImage(file: File | undefined, cb: (dataUrl: string) => void) {
-  if (!file) return;
-  const r = new FileReader();
-  r.onload = () => cb(String(r.result || ""));
-  r.readAsDataURL(file);
-}
+type Editing =
+  | { kind: "add-category" }
+  | { kind: "rename"; category: Category }
+  | { kind: "add-option"; group: AttributeGroup };
 
-const LABELS: Record<OrganiseTab, string> = {
-  categories: "Category",
-  brands: "Brand",
-  attributes: "Attribute",
-  tags: "Tag",
-};
+function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => void }) {
+  const { state, setState, notify } = useAdminStore();
+  const [name, setName] = useState(editing.kind === "rename" ? editing.category.name : "");
+  const [parentId, setParentId] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-export function CatalogView() {
-  const { state, setState, isLive, notify, confirmAction } = useAdminStore();
-  const [orgTab, setOrgTab] = useState<OrganiseTab>("categories");
-  const [search, setSearch] = useState("");
-  const [editId, setEditId] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [parent, setParent] = useState("");
-  const [terms, setTerms] = useState("");
-  const [image, setImage] = useState("");
+  const title =
+    editing.kind === "rename"
+      ? "Rename category"
+      : editing.kind === "add-category"
+        ? "Add category"
+        : `Add to ${editing.group.name}`;
 
-  const resetForm = (nextTab: OrganiseTab = orgTab) => {
-    setOrgTab(nextTab);
-    setEditId(null);
-    setName("");
-    setSlug("");
-    setParent("");
-    setTerms("");
-    setImage("");
-  };
-
-  const handleSave = (e: React.FormEvent) => {
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = name.trim();
-    if (!clean) {
-      notify("Please enter a name.");
-      return;
+    if (!clean) return setError("Enter a name.");
+    setBusy(true);
+    setError("");
+    try {
+      if (editing.kind === "rename") {
+        const { id } = editing.category;
+        await api(`/api/categories/${id}`, "PUT", { name: clean });
+        setState((prev) => ({
+          ...prev,
+          categories: prev.categories.map((c) => (c.id === id ? { ...c, name: clean } : c)),
+        }));
+        notify("Category renamed.");
+      } else if (editing.kind === "add-category") {
+        const created = await api<{ id: number; slug: string }>("/api/categories", "POST", { name: clean, parentId });
+        setState((prev) => ({
+          ...prev,
+          categories: [...prev.categories, { ...created, name: clean, parentId, count: 0 }],
+        }));
+        notify("Category added. You can now choose it on a product.");
+      } else {
+        const { id } = editing.group;
+        await api(`/api/options/${id}`, "POST", { name: clean });
+        setState((prev) => ({
+          ...prev,
+          attributes: prev.attributes.map((a) => (a.id === id ? { ...a, terms: [...a.terms, clean] } : a)),
+        }));
+        notify(`${clean} added. You can now choose it on a product.`);
+      }
+      onClose();
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
     }
-    const cleanSlug = slug.trim() || slugify(clean);
-    const parentObj = state.categories.find((c) => c.name === parent);
-    const parsedTerms = terms
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-    const singular = LABELS[orgTab];
-
-    confirmAction({
-      title: editId ? `Update ${singular}?` : `Add ${singular}?`,
-      message: `Are you sure you want to ${editId ? "update" : "create"} ${singular.toLowerCase()} "${clean}"?`,
-      confirmLabel: editId ? "Update" : "Add",
-      onConfirm: async () => {
-        let savedId = editId || `${orgTab[0]}-${Date.now()}`;
-        if (isLive) {
-          const endpoint = editId
-            ? `/api/taxonomies/${orgTab}/${editId}`
-            : `/api/taxonomies/${orgTab}`;
-          const res = await fetch(endpoint, {
-            method: editId ? "PUT" : "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              name: clean,
-              slug: cleanSlug,
-              parentId: parentObj ? Number(parentObj.id) || undefined : undefined,
-              terms: parsedTerms,
-            }),
-          });
-          if (!res.ok) throw new Error(`Failed to save ${singular.toLowerCase()}.`);
-          const json = (await res.json()) as { id?: number };
-          if (json.id) savedId = String(json.id);
-        }
-
-        setState((prev) => {
-          if (orgTab === "categories") {
-            const item = { id: savedId, name: clean, slug: cleanSlug, parent, image };
-            return {
-              ...prev,
-              categories: editId
-                ? prev.categories.map((x) => (x.id === editId ? item : x))
-                : [...prev.categories, item],
-            };
-          }
-          if (orgTab === "brands") {
-            const item = { id: savedId, name: clean, slug: cleanSlug, image };
-            return {
-              ...prev,
-              brands: editId
-                ? prev.brands.map((x) => (x.id === editId ? item : x))
-                : [...prev.brands, item],
-            };
-          }
-          if (orgTab === "attributes") {
-            const item = { id: savedId, name: clean, slug: cleanSlug, terms: parsedTerms };
-            return {
-              ...prev,
-              attributes: editId
-                ? prev.attributes.map((x) => (x.id === editId ? item : x))
-                : [...prev.attributes, item],
-            };
-          }
-          const item = { id: savedId, name: clean, slug: cleanSlug };
-          return {
-            ...prev,
-            tags: editId
-              ? prev.tags.map((x) => (x.id === editId ? item : x))
-              : [...prev.tags, item],
-          };
-        });
-        notify(editId ? `${singular} updated.` : `${singular} added.`);
-        resetForm();
-      },
-    });
   };
 
-  const list = state[orgTab].filter(
-    (x) =>
-      !search.trim() ||
-      x.name.toLowerCase().includes(search.trim().toLowerCase()) ||
-      x.slug.toLowerCase().includes(search.trim().toLowerCase()),
+  return (
+    <Dialog
+      title={title}
+      width="max-w-md"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      footer={
+        <>
+          <Button disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="name-form" variant="primary" disabled={busy}>
+            {busy ? "Saving…" : editing.kind === "rename" ? "Save name" : "Add"}
+          </Button>
+        </>
+      }
+    >
+      <form id="name-form" onSubmit={(e) => void save(e)} className="flex flex-col gap-5">
+        <Field label="Name">
+          <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+        </Field>
+        {editing.kind === "add-category" ? (
+          <Field label="Inside" hint="A new category does not get its own page or menu link on the website automatically.">
+            <select value={parentId} onChange={(e) => setParentId(Number(e.target.value))} className={inputClass}>
+              <option value={0}>No parent (top level)</option>
+              {categoryTree(state.categories).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.path}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
+      </form>
+      <ErrorText>{error}</ErrorText>
+    </Dialog>
   );
+}
 
-  const pager = usePagination(list, 10);
+export function CatalogView() {
+  const { state } = useAdminStore();
+  const [tab, setTab] = useState<"categories" | "options">("categories");
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const products = state.products.filter((p) => p.status !== "trash");
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="inline-flex w-fit flex-wrap gap-1 rounded-[10px] bg-white p-1 shadow-xs">
-        {(["categories", "attributes", "tags", "brands"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => resetForm(t)}
-            className={`rounded-[8px] px-4 py-2 text-[13.5px] font-bold capitalize transition ${
-              orgTab === t
-                ? "bg-brand-primary text-white"
-                : "text-brand-grey hover:text-brand-primary-dark"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid items-start gap-5 lg:grid-cols-[310px_1fr]">
-        <Card className="p-5">
-          <form onSubmit={handleSave} className="flex flex-col gap-3">
-            <h2 className="text-[15px] font-bold text-brand-primary-dark">
-              {editId ? `Edit ${LABELS[orgTab]}` : `Add ${LABELS[orgTab]}`}
-            </h2>
-
-            <label className="flex flex-col gap-1 text-xs font-bold text-brand-primary-dark">
-              Name *
-              <input
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (!editId) setSlug(slugify(e.target.value));
-                }}
-                className="h-9 rounded-[8px] border border-brand-primary-dark/20 px-3 text-sm font-normal outline-none focus:border-brand-accent"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-xs font-bold text-brand-primary-dark">
-              Slug
-              <input
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                className="h-9 rounded-[8px] border border-brand-primary-dark/20 px-3 text-sm font-normal outline-none focus:border-brand-accent"
-              />
-            </label>
-
-            {orgTab === "categories" ? (
-              <label className="flex flex-col gap-1 text-xs font-bold text-brand-primary-dark">
-                Parent Category
-                <select
-                  value={parent}
-                  onChange={(e) => setParent(e.target.value)}
-                  className="h-9 rounded-[8px] border border-brand-primary-dark/20 bg-white px-2.5 text-sm font-normal outline-none focus:border-brand-accent"
-                >
-                  <option value="">Top level</option>
-                  {state.categories.map((c) => (
-                    <option key={c.id}>{c.name}</option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-
-            {orgTab === "attributes" ? (
-              <label className="flex flex-col gap-1 text-xs font-bold text-brand-primary-dark">
-                Options (comma separated)
-                <textarea
-                  rows={3}
-                  value={terms}
-                  onChange={(e) => setTerms(e.target.value)}
-                  placeholder="Quarto, A5, A4, Pocket"
-                  className="rounded-[8px] border border-brand-primary-dark/20 p-2.5 text-sm font-normal outline-none focus:border-brand-accent"
-                />
-              </label>
-            ) : null}
-
-            {orgTab === "categories" || orgTab === "brands" ? (
-              <div>
-                <div className="mb-1 text-xs font-bold text-brand-primary-dark">
-                  Image
-                </div>
-                <label className="block cursor-pointer">
-                  <div className="grid h-24 place-items-center overflow-hidden rounded-[8px] border-2 border-dashed border-brand-primary-dark/20 bg-brand-cream text-xs text-brand-primary">
-                    {image ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={image} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      "Upload image"
-                    )}
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    onChange={(e) => readImage(e.target.files?.[0], setImage)}
-                  />
-                </label>
-              </div>
-            ) : null}
-
-            <div className="mt-1 flex gap-2">
-              <button
-                type="submit"
-                className="h-9 flex-1 rounded-[8px] bg-brand-primary text-sm font-bold text-white hover:bg-brand-primary-dark"
+    <Card>
+      <Tabs
+        label="Show"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "categories", label: "Categories", count: state.categories.length },
+          { id: "options", label: "Product options", count: state.attributes.length },
+        ]}
+      />
+      {tab === "categories" ? (
+        <>
+          <div className="flex justify-end border-b border-brand-line px-5 py-3">
+            <Button onClick={() => setEditing({ kind: "add-category" })}>Add category</Button>
+          </div>
+          <ul className="divide-y divide-brand-line">
+            {categoryTree(state.categories).map((c) => {
+              const count = products.filter((p) => p.categoryIds.includes(c.id)).length;
+              return (
+                <li key={c.id} className="flex items-center gap-4 px-5 py-2 hover:bg-brand-page">
+                  <span className="min-w-0 flex-1" style={{ paddingLeft: c.depth * 26 }}>
+                    <span className={c.depth === 0 ? "font-bold text-brand-primary-dark" : ""}>{c.name}</span>
+                    {c.slug === "diaries-notebooks-sale" ? (
+                      <span className="ml-2 text-sm text-brand-grey">Old version, not used on the website</span>
+                    ) : null}
+                  </span>
+                  <span className="text-brand-grey tabular-nums">
+                    {count} {count === 1 ? "product" : "products"}
+                  </span>
+                  <Button onClick={() => setEditing({ kind: "rename", category: c })} aria-label={`Rename ${c.name}`}>
+                    Rename
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <ul className="divide-y divide-brand-line">
+          {state.attributes.map((a) => (
+            <li key={a.id} className="grid items-start gap-3 px-5 py-4 sm:grid-cols-[140px_1fr_auto]">
+              <strong className="pt-2 text-brand-primary-dark">{a.name}</strong>
+              <p className="pt-2 text-brand-grey">{a.terms.join(", ") || "None yet"}</p>
+              <Button
+                className="justify-self-start"
+                aria-label={`Add to ${a.name}`}
+                onClick={() => setEditing({ kind: "add-option", group: a })}
               >
-                {editId ? "Update" : `Add ${LABELS[orgTab]}`}
-              </button>
-              {editId ? (
-                <button
-                  type="button"
-                  onClick={() => resetForm()}
-                  className="h-9 rounded-[8px] border border-brand-primary-dark/20 px-3 text-xs font-bold text-brand-primary-dark"
-                >
-                  Cancel
-                </button>
-              ) : null}
-            </div>
-          </form>
-        </Card>
-
-        <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-brand-primary-dark/14 px-4 py-3">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={`Search ${orgTab}...`}
-              className="h-9 min-w-[200px] rounded-[8px] border border-brand-primary-dark/20 px-3 text-sm outline-none focus:border-brand-accent"
-            />
-            <span className="text-xs text-brand-grey">{list.length} items</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-brand-primary-dark/14 bg-[#fbf8f1] text-left text-[11.5px] uppercase tracking-wider text-brand-grey">
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Slug</th>
-                  <th className="px-4 py-3">
-                    {orgTab === "attributes" ? "Options" : "Details"}
-                  </th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-brand-primary-dark/10">
-                {pager.pageItems.map((item) => {
-                  const itemTerms =
-                    "terms" in item && Array.isArray(item.terms)
-                      ? (item.terms as string[])
-                      : null;
-                  const itemParent =
-                    "parent" in item && typeof item.parent === "string"
-                      ? item.parent
-                      : null;
-                  const itemImage =
-                    "image" in item && typeof item.image === "string"
-                      ? item.image
-                      : "";
-                  return (
-                    <tr key={item.id} className="hover:bg-brand-tint/35">
-                      <td className="px-4 py-3 font-bold text-brand-primary-dark">
-                        {item.name}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-brand-grey">{item.slug}</td>
-                      <td className="px-4 py-3">
-                        {itemTerms ? (
-                          <div className="flex flex-wrap gap-1">
-                            {itemTerms.map((t) => (
-                              <span
-                                key={t}
-                                className="rounded-[8px] bg-brand-cream px-2 py-0.5 text-[11.5px]"
-                              >
-                                {t}
-                              </span>
-                            ))}
-                          </div>
-                        ) : itemParent !== null ? (
-                          itemParent || "Top level"
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditId(item.id);
-                              setName(item.name);
-                              setSlug(item.slug);
-                              setParent(itemParent ?? "");
-                              setTerms(itemTerms ? itemTerms.join(", ") : "");
-                              setImage(itemImage);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-[8px] border border-brand-primary-dark/15 px-2.5 py-1.5 text-xs font-bold text-brand-primary-dark hover:bg-brand-tint"
-                          >
-                            <Pencil size={13} /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              confirmAction({
-                                title: `Delete ${LABELS[orgTab]}?`,
-                                message: `Permanently delete "${item.name}"?`,
-                                confirmLabel: "Delete",
-                                tone: "danger",
-                                onConfirm: async () => {
-                                  if (isLive) {
-                                    const res = await fetch(
-                                      `/api/taxonomies/${orgTab}/${item.id}`,
-                                      { method: "DELETE" },
-                                    );
-                                    if (!res.ok) throw new Error("Failed to delete.");
-                                  }
-                                  setState((prev) => ({
-                                    ...prev,
-                                    [orgTab]: prev[orgTab].filter((x) => x.id !== item.id),
-                                  }));
-                                  notify("Deleted.");
-                                },
-                              })
-                            }
-                            className="rounded-[8px] border border-[#a42b2b]/25 p-1.5 text-[#a42b2b] hover:bg-[#fcebeb]"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <Pagination
-            page={pager.page}
-            pageSize={pager.pageSize}
-            totalItems={pager.totalItems}
-            onPageChange={pager.setPage}
-            onPageSizeChange={pager.setPageSize}
-            pageSizeOptions={[10, 25, 50]}
-          />
-        </Card>
-      </div>
-    </div>
+                Add
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing ? <NameDialog editing={editing} onClose={() => setEditing(null)} /> : null}
+    </Card>
   );
 }

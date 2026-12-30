@@ -3,9 +3,9 @@ import type { OrderStatusOption } from "@/types/admin";
 /**
  * Exact WooCommerce order statuses used by Abbeygate England
  * (mirrored from root src/lib/woocommerce/orders.ts).
- * Used as a safe fallback until admin-dashboard/.env.local connects to live WP.
+ * Used only when the live list cannot be read.
  */
-export const DEFAULT_WP_ORDER_STATUSES: OrderStatusOption[] = [
+export const DEFAULT_ORDER_STATUSES: OrderStatusOption[] = [
   { slug: "pending", name: "Pending payment" },
   { slug: "processing", name: "Processing" },
   { slug: "on-hold", name: "On hold" },
