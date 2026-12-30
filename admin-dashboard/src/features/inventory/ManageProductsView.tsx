@@ -8,11 +8,11 @@ import { useAdminStore } from "@/context/AdminStoreContext";
 import { StockInput } from "@/features/inventory/StockInput";
 import { useProductActions } from "@/features/inventory/useProductActions";
 import { useCollections } from "@/features/inventory/useCollections";
-import { api } from "@/lib/api-client";
+import { api, messageOf } from "@/lib/api-client";
 import { categoryTree, pickableCategories } from "@/lib/categories";
 import { type CollectionKey } from "@/lib/collections";
 import { formatGBP, getStockMeta } from "@/lib/format";
-import { toCsv } from "@/lib/import/product-import";
+import { productListCsv, type ProductDetails } from "@/lib/import/product-list";
 import type { Product } from "@/types/admin";
 
 export type ProductTab = "all" | "publish" | "draft" | "outlet" | "bestSellers" | "low" | "out" | "trash";
@@ -40,6 +40,7 @@ export function ManageProductsView({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [selected, setSelected] = useState<number[]>([]);
+  const [downloading, setDownloading] = useState(false);
 
   const outletId = collections.idOf("outlet");
   const bestId = collections.idOf("bestSellers");
@@ -81,26 +82,30 @@ export function ManageProductsView({
       },
     });
 
-  const exportCsv = () => {
-    const paths = new Map(categoryTree(state.categories).map((c) => [c.id, c.path]));
-    const csv = toCsv([
-      ["SKU", "Name", "RRP", "Current Stock", "Low Stock Level", "Categories", "Status"],
-      ...filtered.map((p) => [
-        p.sku,
-        p.name,
-        p.price.toFixed(2),
-        p.stockQty ?? "",
-        p.lowStockAt,
-        p.categoryIds.map((id) => paths.get(id)).filter(Boolean).join(", "),
-        p.status === "publish" ? "Live" : p.status === "draft" ? "Draft" : "Bin",
-      ]),
-    ]);
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = "abbeygate-products.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
-    notify(`Downloaded ${filtered.length} products.`);
+  const exportCsv = async () => {
+    setDownloading(true);
+    try {
+      const details = await api<ProductDetails[]>(`/api/products/export${tab === "trash" ? "?bin=1" : ""}`);
+      const loaded = new Set(details.map((d) => d.id));
+      if (filtered.some((p) => !loaded.has(p.id))) {
+        throw new Error("Some products have changed. Click Refresh, then download the list again.");
+      }
+      const paths = new Map(categoryTree(state.categories).map((c) => [c.id, c.path]));
+      const listed = filtered.map((p) => ({
+        ...p,
+        categories: p.categoryIds.flatMap((id) => paths.get(id) ?? []),
+      }));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([productListCsv(listed, details)], { type: "text/csv" }));
+      a.download = "abbeygate-products.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      notify(`Downloaded ${filtered.length} ${filtered.length === 1 ? "product" : "products"}.`);
+    } catch (err) {
+      notify(messageOf(err));
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const reset = () => {
@@ -154,8 +159,8 @@ export function ManageProductsView({
             </option>
           ))}
         </select>
-        <Button className="sm:ml-auto" disabled={filtered.length === 0} onClick={exportCsv}>
-          <Download size={16} aria-hidden /> Download list
+        <Button className="sm:ml-auto" disabled={filtered.length === 0 || downloading} onClick={() => void exportCsv()}>
+          <Download size={16} aria-hidden /> {downloading ? "Downloading…" : "Download list"}
         </Button>
       </div>
 

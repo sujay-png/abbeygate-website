@@ -279,6 +279,7 @@ const TIERS = /^\d+:\d+(\.\d+)?(;\d+:\d+(\.\d+)?)*;?$/;
 function cleanValue(field: FieldKey, raw: string): { value: string } | { error: string } {
   const { kind, label } = FIELDS[field];
   const text = raw.trim();
+  if (field === "hex") return { value: text.replace(/#/g, "") };
   if (kind === "text") {
     // The product page builds its bullet lists from "- " lines.
     return { value: text.replace(/\r\n?/g, "\n").replace(/^[ \t]*•[ \t]*/gm, "- ") };
@@ -470,7 +471,7 @@ function comparable(field: FieldKey, value: string): string {
     .replace(/[“”]/g, '"')
     .replace(/\s+/g, " ")
     .trim();
-  return field === "hex" ? text.toLowerCase() : text;
+  return field === "hex" ? text.toLowerCase().replace(/#/g, "") : text;
 }
 
 export function planProduct(row: ImportRow, live: LiveProduct, fields: FieldKey[]): ProductChange {
