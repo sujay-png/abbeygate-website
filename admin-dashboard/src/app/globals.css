@@ -55,6 +55,11 @@
     scrollbar-gutter: stable;
   }
 
+  /* The sign-in photo runs to the edge of the window. */
+  html:has([data-full-bleed]) {
+    scrollbar-gutter: auto;
+  }
+
   html:has(dialog[open]) {
     overflow: hidden;
   }
