@@ -149,6 +149,10 @@ export function CatalogView() {
           </ul>
         </>
       ) : (
+        <>
+        <p className="border-b border-brand-line px-5 py-3.5 text-brand-grey">
+          The choices you can tick when editing a product. Customers use them to filter products on the website.
+        </p>
         <ul className="divide-y divide-brand-line">
           {state.attributes.map((a) => (
             <li key={a.id} className="grid items-start gap-3 px-5 py-4 sm:grid-cols-[140px_1fr_auto]">
@@ -164,6 +168,7 @@ export function CatalogView() {
             </li>
           ))}
         </ul>
+        </>
       )}
       {editing ? <NameDialog editing={editing} onClose={() => setEditing(null)} /> : null}
     </Card>

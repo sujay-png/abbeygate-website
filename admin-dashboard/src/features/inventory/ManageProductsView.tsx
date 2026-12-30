@@ -21,7 +21,8 @@ const COLLECTION_BUTTONS: Array<{ key: CollectionKey; label: string; on: string 
   { key: "bestSellers", label: "Best Seller", on: "border-brand-gold bg-brand-gold text-brand-primary-dark" },
 ];
 
-const ROW_COLUMNS = "gap-x-4 xl:grid-cols-[auto_minmax(0,1fr)_90px_160px_210px_80px]";
+// Sized by the list's own width, not the screen's: a table when it fits, two lines below that, a card on phones.
+const ROW_COLUMNS = "gap-x-4 @min-[860px]:grid-cols-[18px_minmax(0,1fr)_72px_150px_184px_64px]";
 
 export function ManageProductsView({
   tab,
@@ -191,10 +192,11 @@ export function ManageProductsView({
         </div>
       ) : null}
 
+      <div className="@container">
       {filtered.length > 0 && tab !== "trash" ? (
         <div
           aria-hidden
-          className={`hidden border-b border-brand-line px-5 py-2.5 text-sm font-bold text-brand-grey xl:grid ${ROW_COLUMNS}`}
+          className={`hidden border-b border-brand-line px-5 py-2.5 text-sm font-bold text-brand-grey @min-[860px]:grid ${ROW_COLUMNS}`}
         >
           <span className="w-[18px]" />
           <span>Product</span>
@@ -209,7 +211,7 @@ export function ManageProductsView({
           return (
             <li
               key={p.id}
-              className={`grid grid-cols-[auto_1fr] items-center gap-y-3 px-5 py-4 hover:bg-brand-page ${ROW_COLUMNS}`}
+              className={`grid grid-cols-[18px_auto_minmax(0,1fr)_auto] items-center gap-y-3 px-5 py-4 hover:bg-brand-page ${ROW_COLUMNS}`}
             >
               {p.status === "trash" ? (
                 <span className="w-0" />
@@ -224,7 +226,7 @@ export function ManageProductsView({
                   className="size-[18px]"
                 />
               )}
-              <div className="flex min-w-0 items-center gap-4">
+              <div className="col-start-2 col-end-5 flex min-w-0 items-center gap-4 @min-[560px]:col-end-4 @min-[860px]:col-auto">
                 {p.image ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img src={p.image} alt="" loading="lazy" className="size-14 shrink-0 rounded-sm bg-brand-page object-contain" />
@@ -248,20 +250,20 @@ export function ManageProductsView({
                   </div>
                 </div>
               </div>
-              <span className="font-bold tabular-nums max-xl:col-start-2">{formatGBP(p.price)}</span>
+              <span className="col-start-2 row-start-2 font-bold tabular-nums @min-[560px]:col-start-4 @min-[560px]:row-start-1 @min-[560px]:justify-self-end @min-[860px]:col-auto @min-[860px]:row-auto @min-[860px]:justify-self-start">{formatGBP(p.price)}</span>
               {p.status === "trash" ? (
-                <div className="col-start-2 xl:col-span-3 xl:col-start-auto xl:justify-self-end">
+                <div className="col-start-4 row-start-2 justify-self-end @min-[860px]:col-start-4 @min-[860px]:col-end-7 @min-[860px]:row-auto">
                   <Button onClick={() => restore(p)}>
                     <RotateCcw size={16} aria-hidden /> Restore
                   </Button>
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-2 max-xl:col-start-2">
-                    <span className="text-sm text-brand-grey xl:sr-only">Stock</span>
+                  <div className="col-start-2 col-end-5 row-start-2 flex items-center gap-2 justify-self-end @min-[560px]:col-end-3 @min-[560px]:justify-self-start @min-[860px]:col-auto @min-[860px]:row-auto">
+                    <span className="text-sm text-brand-grey @min-[860px]:sr-only">Stock</span>
                     <StockInput product={p} />
                   </div>
-                  <div className="flex gap-2 max-xl:col-start-2">
+                  <div className="col-start-2 col-end-4 row-start-3 flex gap-2 @min-[560px]:col-start-3 @min-[560px]:row-start-2 @min-[560px]:justify-self-end @min-[860px]:col-auto @min-[860px]:row-auto @min-[860px]:justify-self-start">
                     {COLLECTION_BUTTONS.map(({ key, label, on }) => {
                       const active = collections.isIn(p, key);
                       return (
@@ -282,7 +284,7 @@ export function ManageProductsView({
                       );
                     })}
                   </div>
-                  <Button className="max-xl:col-start-2 max-xl:justify-self-start" onClick={() => onEditProduct(p)}>
+                  <Button className="col-start-4 row-start-3 justify-self-end @min-[560px]:row-start-2 @min-[860px]:col-auto @min-[860px]:row-auto" onClick={() => onEditProduct(p)}>
                     Edit
                   </Button>
                 </>
@@ -291,6 +293,7 @@ export function ManageProductsView({
           );
         })}
       </ul>
+      </div>
 
       {filtered.length === 0 ? (
         <Empty>
