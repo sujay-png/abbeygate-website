@@ -1,30 +1,50 @@
 "use client";
 
 import React, { useState } from "react";
+import { Pencil, X } from "lucide-react";
 import { Button, Card, Dialog, ErrorText, Field, Tabs, inputClass } from "@/components/ui";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { api, messageOf } from "@/lib/api-client";
 import { categoryTree } from "@/lib/categories";
-import type { AttributeGroup, Category } from "@/types/admin";
+import { usedByWebsite } from "@/lib/collections";
+import type { AdminState, AttributeGroup, Category } from "@/types/admin";
+
+/** Puts a new name in place of a choice, or takes it away when `next` is null. */
+const swapTerm = (terms: string[], term: string, next: string | null) =>
+  terms.flatMap((t) => (t !== term ? [t] : next === null ? [] : [next]));
+
+function swapInState(prev: AdminState, group: AttributeGroup, term: string, next: string | null): AdminState {
+  return {
+    ...prev,
+    attributes: prev.attributes.map((a) => (a.id === group.id ? { ...a, terms: swapTerm(a.terms, term, next) } : a)),
+    products: prev.products.map((p) =>
+      p.attributes[group.name]?.includes(term)
+        ? { ...p, attributes: { ...p.attributes, [group.name]: swapTerm(p.attributes[group.name], term, next) } }
+        : p,
+    ),
+  };
+}
+
+const countOf = (n: number) => `${n} ${n === 1 ? "product" : "products"}`;
 
 type Editing =
   | { kind: "add-category" }
-  | { kind: "rename"; category: Category }
+  | { kind: "edit-category"; category: Category }
   | { kind: "add-option"; group: AttributeGroup }
   | { kind: "edit-option"; group: AttributeGroup; term: string };
 
 function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => void }) {
   const { state, setState, notify } = useAdminStore();
   const [name, setName] = useState(
-    editing.kind === "rename" ? editing.category.name : editing.kind === "edit-option" ? editing.term : "",
+    editing.kind === "edit-category" ? editing.category.name : editing.kind === "edit-option" ? editing.term : "",
   );
-  const [parentId, setParentId] = useState(0);
+  const [parentId, setParentId] = useState(editing.kind === "edit-category" ? editing.category.parentId : 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const title =
-    editing.kind === "rename"
-      ? "Rename category"
+    editing.kind === "edit-category"
+      ? "Edit category"
       : editing.kind === "add-category"
         ? "Add category"
         : editing.kind === "edit-option"
@@ -36,34 +56,12 @@ function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => voi
       ? state.products.filter((p) => p.attributes[editing.group.name]?.includes(editing.term)).length
       : 0;
 
-  /** Puts a new name in place of a choice, or takes it away, in the lists already on screen. */
-  const replaceTerm = (group: AttributeGroup, term: string, next: string | null) => {
-    const swap = (terms: string[]) => terms.flatMap((t) => (t !== term ? [t] : next === null ? [] : [next]));
-    setState((prev) => ({
-      ...prev,
-      attributes: prev.attributes.map((a) => (a.id === group.id ? { ...a, terms: swap(a.terms) } : a)),
-      products: prev.products.map((p) =>
-        p.attributes[group.name]?.includes(term)
-          ? { ...p, attributes: { ...p.attributes, [group.name]: swap(p.attributes[group.name]) } }
-          : p,
-      ),
-    }));
-  };
-
-  const remove = async () => {
-    if (editing.kind !== "edit-option") return;
-    setBusy(true);
-    setError("");
-    try {
-      await api(`/api/options/${editing.group.id}`, "DELETE", { term: editing.term });
-      replaceTerm(editing.group, editing.term, null);
-      notify(`${editing.term} deleted.`);
-      onClose();
-    } catch (err) {
-      setError(messageOf(err));
-      setBusy(false);
-    }
-  };
+  const tree = categoryTree(state.categories);
+  const fixed = editing.kind === "edit-category" && usedByWebsite(editing.category);
+  /** A category cannot go inside itself or anything below it. */
+  const isBelow = (id: number, top: number): boolean =>
+    id === top || state.categories.some((c) => c.id === id && c.parentId !== 0 && isBelow(c.parentId, top));
+  const parents = editing.kind === "edit-category" ? tree.filter((c) => !isBelow(c.id, editing.category.id)) : tree;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,14 +70,14 @@ function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => voi
     setBusy(true);
     setError("");
     try {
-      if (editing.kind === "rename") {
+      if (editing.kind === "edit-category") {
         const { id } = editing.category;
-        await api(`/api/categories/${id}`, "PUT", { name: clean });
+        await api(`/api/categories/${id}`, "PUT", { name: clean, ...(!fixed && { parentId }) });
         setState((prev) => ({
           ...prev,
-          categories: prev.categories.map((c) => (c.id === id ? { ...c, name: clean } : c)),
+          categories: prev.categories.map((c) => (c.id === id ? { ...c, name: clean, parentId } : c)),
         }));
-        notify("Category renamed.");
+        notify("Category saved.");
       } else if (editing.kind === "add-category") {
         const created = await api<{ id: number; slug: string }>("/api/categories", "POST", { name: clean, parentId });
         setState((prev) => ({
@@ -95,7 +93,7 @@ function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => voi
             return setError("That name already exists.");
           }
           await api(`/api/options/${group.id}`, "PUT", { term, name: clean });
-          replaceTerm(group, term, clean);
+          setState((prev) => swapInState(prev, group, term, clean));
           notify(`${term} renamed to ${clean}.`);
         }
       } else {
@@ -123,16 +121,11 @@ function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => voi
       }}
       footer={
         <>
-          {editing.kind === "edit-option" && usedBy === 0 ? (
-            <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => void remove()}>
-              Delete
-            </Button>
-          ) : null}
           <Button disabled={busy} onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form="name-form" variant="primary" disabled={busy}>
-            {busy ? "Saving…" : editing.kind === "rename" || editing.kind === "edit-option" ? "Save name" : "Add"}
+            {busy ? "Saving…" : editing.kind === "edit-category" || editing.kind === "edit-option" ? "Save" : "Add"}
           </Button>
         </>
       }
@@ -144,17 +137,24 @@ function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => voi
             editing.kind !== "edit-option"
               ? undefined
               : usedBy > 0
-                ? `Used by ${usedBy} ${usedBy === 1 ? "product" : "products"}. They will show the new name. It cannot be deleted while in use.`
+                ? `Used by ${countOf(usedBy)}, which will show the new name.`
                 : "No product uses this yet."
           }
         >
           <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
         </Field>
-        {editing.kind === "add-category" ? (
-          <Field label="Inside" hint="A new category does not get its own page or menu link on the website automatically.">
+        {editing.kind === "add-category" || (editing.kind === "edit-category" && !fixed) ? (
+          <Field
+            label="Inside"
+            hint={
+              editing.kind === "add-category"
+                ? "A new category does not get its own page or menu link on the website automatically."
+                : undefined
+            }
+          >
             <select value={parentId} onChange={(e) => setParentId(Number(e.target.value))} className={inputClass}>
               <option value={0}>No parent (top level)</option>
-              {categoryTree(state.categories).map((c) => (
+              {parents.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.path}
                 </option>
@@ -169,10 +169,52 @@ function NameDialog({ editing, onClose }: { editing: Editing; onClose: () => voi
 }
 
 export function CatalogView() {
-  const { state } = useAdminStore();
+  const { state, setState, notify, confirmAction } = useAdminStore();
   const [tab, setTab] = useState<"categories" | "options">("categories");
   const [editing, setEditing] = useState<Editing | null>(null);
   const products = state.products.filter((p) => p.status !== "trash");
+
+  const deleteCategory = (category: Category, count: number) =>
+    confirmAction({
+      title: "Delete this category?",
+      message:
+        count > 0
+          ? `“${category.name}” will be removed from ${countOf(count)}. The products stay on the website. This cannot be undone.`
+          : `“${category.name}” has no products in it. This cannot be undone.`,
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: async () => {
+        await api(`/api/categories/${category.id}`, "DELETE");
+        setState((prev) => ({
+          ...prev,
+          categories: prev.categories.filter((c) => c.id !== category.id),
+          products: prev.products.map((p) =>
+            p.categoryIds.includes(category.id)
+              ? { ...p, categoryIds: p.categoryIds.filter((id) => id !== category.id) }
+              : p,
+          ),
+        }));
+        notify("Category deleted.");
+      },
+    });
+
+  const deleteOption = (group: AttributeGroup, term: string) => {
+    const count = state.products.filter((p) => p.attributes[group.name]?.includes(term)).length;
+    confirmAction({
+      title: `Delete this ${group.name.toLowerCase()} choice?`,
+      message:
+        count > 0
+          ? `“${term}” will be removed from ${countOf(count)}, and customers can no longer find them with this filter. The products stay on the website. This cannot be undone.`
+          : `No product uses “${term}”. This cannot be undone.`,
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: async () => {
+        await api(`/api/options/${group.id}`, "DELETE", { term, fromProducts: count > 0 });
+        setState((prev) => swapInState(prev, group, term, null));
+        notify(`${term} deleted.`);
+      },
+    });
+  };
 
   return (
     <Card>
@@ -187,26 +229,48 @@ export function CatalogView() {
       />
       {tab === "categories" ? (
         <>
-          <div className="flex justify-end border-b border-brand-line px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-line px-5 py-3">
+            <p className="text-brand-grey">Categories the website relies on can be edited but not deleted.</p>
             <Button onClick={() => setEditing({ kind: "add-category" })}>Add category</Button>
           </div>
           <ul className="divide-y divide-brand-line">
             {categoryTree(state.categories).map((c) => {
               const count = products.filter((p) => p.categoryIds.includes(c.id)).length;
+              const hasInside = state.categories.some((x) => x.parentId === c.id);
               return (
-                <li key={c.id} className="flex items-center gap-4 px-5 py-2 hover:bg-brand-page">
-                  <span className="min-w-0 flex-1" style={{ paddingLeft: c.depth * 26 }}>
+                <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2 hover:bg-brand-page">
+                  <span className="w-full min-w-0 sm:w-auto sm:flex-1" style={{ paddingLeft: c.depth * 26 }}>
                     <span className={c.depth === 0 ? "font-bold text-brand-primary-dark" : ""}>{c.name}</span>
                     {c.slug === "diaries-notebooks-sale" ? (
                       <span className="ml-2 text-sm text-brand-grey">Old version, not used on the website</span>
                     ) : null}
                   </span>
-                  <span className="text-brand-grey tabular-nums">
+                  <span className="mr-auto text-brand-grey tabular-nums sm:mr-0">
                     {count} {count === 1 ? "product" : "products"}
                   </span>
-                  <Button onClick={() => setEditing({ kind: "rename", category: c })} aria-label={`Rename ${c.name}`}>
-                    Rename
-                  </Button>
+                  <span className="flex gap-2">
+                    <Button
+                      onClick={() => setEditing({ kind: "edit-category", category: c })}
+                      aria-label={`Edit ${c.name}`}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={usedByWebsite(c) || hasInside}
+                      title={
+                        usedByWebsite(c)
+                          ? "The website relies on this category"
+                          : hasInside
+                            ? "Delete or move the categories inside it first"
+                            : undefined
+                      }
+                      onClick={() => deleteCategory(c, count)}
+                      aria-label={`Delete ${c.name}`}
+                    >
+                      Delete
+                    </Button>
+                  </span>
                 </li>
               );
             })}
@@ -215,8 +279,8 @@ export function CatalogView() {
       ) : (
         <>
         <p className="border-b border-brand-line px-5 py-3.5 text-brand-grey">
-          The choices you can tick when editing a product. Customers use them to filter products on the website. Click a
-          choice to rename or delete it.
+          The choices you can tick when editing a product. Customers use them to filter products on the website. Use
+          the pencil to rename one, or the cross to delete it.
         </p>
         <ul className="divide-y divide-brand-line">
           {state.attributes.map((a) => (
@@ -225,14 +289,25 @@ export function CatalogView() {
               {a.terms.length > 0 ? (
                 <ul className="flex flex-wrap gap-2">
                   {a.terms.map((term) => (
-                    <li key={term}>
+                    <li key={term} className="flex items-stretch rounded-sm border border-brand-line">
                       <button
                         type="button"
                         aria-label={`Edit ${term}`}
+                        title="Rename"
                         onClick={() => setEditing({ kind: "edit-option", group: a, term })}
-                        className="min-h-10 rounded-sm border border-brand-line px-3 pt-0.5 text-[15px] text-brand-body hover:border-brand-primary hover:text-brand-primary-dark"
+                        className="flex min-h-10 items-center gap-2 rounded-l-sm px-3 text-[15px] text-brand-body hover:bg-brand-tint hover:text-brand-primary-dark"
                       >
-                        {term}
+                        <span className="pt-0.5">{term}</span>
+                        <Pencil size={13} className="text-brand-grey" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${term}`}
+                        title="Delete"
+                        onClick={() => deleteOption(a, term)}
+                        className="flex w-9 items-center justify-center rounded-r-sm border-l border-brand-line text-brand-grey hover:bg-brand-outlet hover:text-white"
+                      >
+                        <X size={15} aria-hidden />
                       </button>
                     </li>
                   ))}
