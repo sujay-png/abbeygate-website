@@ -41,11 +41,11 @@ export async function PUT(req: Request, context: Context) {
   }
 }
 
-/** Deletes a choice, but only when no product uses it. */
+/** Deletes a choice. When products use it, the person must have agreed to take it off them. */
 export async function DELETE(req: Request, context: Context) {
   try {
     const id = Number((await context.params).id);
-    const { term } = (await req.json()) as { term?: string };
+    const { term, fromProducts } = (await req.json()) as { term?: string; fromProducts?: boolean };
     const [found, group] = await Promise.all([
       findTerm(id, term),
       wcFetch<{ slug: string }>(`/products/attributes/${id}`),
@@ -54,9 +54,11 @@ export async function DELETE(req: Request, context: Context) {
       wcFetch<unknown[]>("/products", {
         params: { attribute: group.slug, attribute_term: found.id, status, per_page: 1, _fields: "id" },
       });
-    const used = await Promise.all([inUse("any"), inUse("trash")]);
-    if (used.some((products) => products.length > 0)) {
-      throw new UserError("A product uses this choice, so it cannot be deleted.");
+    if (!fromProducts) {
+      const used = await Promise.all([inUse("any"), inUse("trash")]);
+      if (used.some((products) => products.length > 0)) {
+        throw new UserError("A product uses this choice. Click Refresh, then try again.");
+      }
     }
     await wcFetch(`/products/attributes/${id}/terms/${found.id}`, { method: "DELETE", params: { force: true } });
     return NextResponse.json({ ok: true });
